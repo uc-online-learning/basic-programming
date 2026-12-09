@@ -427,6 +427,7 @@
 
   function setupExercise(root, index) {
     const key = root.id || "latihan-" + (index + 1);
+    root.id = key;
     const starter = takeCode(root);
     const specNode = root.querySelector(':scope > script[type="application/json"]');
     let spec = { tests: [] };
@@ -448,6 +449,7 @@
     const progress = loadProgress();
     const state = { done: !!(progress[key] && progress[key].done) };
     exercises.push(state);
+    root.classList.toggle("is-done", state.done);
 
     const badge = el("span", { class: "pg-done", text: "Selesai ✓", hidden: !state.done });
     const out = outputPanel();
@@ -523,6 +525,8 @@
 
       if (allPass) {
         state.done = true;
+        root.classList.add("is-done");
+        document.dispatchEvent(new CustomEvent("pyplay:progress"));
         badge.hidden = false;
         const p = loadProgress();
         p[key] = { done: true, code };
@@ -545,6 +549,90 @@
     root.append(stdin.box, out.panel, results);
     extras.forEach((d) => root.append(d));
     stdin.update(saved || starter);
+  }
+
+
+  /* ------------------------------------------------------------------ */
+  /* Left navigator (table of contents), built from the page's <h2>s     */
+  /* Turn off per page with <body data-toc="off">.                       */
+  /* ------------------------------------------------------------------ */
+
+  function buildToc() {
+    if (document.body.dataset.toc === "off") return;
+    const main = document.querySelector("main");
+    if (!main) return;
+    const heads = Array.from(main.querySelectorAll("h2"));
+    if (heads.length < 2) return;
+
+    const h1 = main.querySelector("h1");
+    const list = el("ol", { class: "toc-list" });
+    const items = [];
+    const exLinks = [];
+
+    heads.forEach((h, i) => {
+      if (!h.id) h.id = "bagian-" + (i + 1);
+      const a = el("a", { href: "#" + h.id, text: h.textContent.trim() });
+      const li = el("li", {}, [a]);
+      const subs = [];
+      for (let n = h.nextElementSibling; n && n.tagName !== "H2"; n = n.nextElementSibling) {
+        if (n.classList.contains("exercise")) subs.push(n);
+      }
+      if (subs.length) {
+        const ul = el("ul", { class: "toc-sub" });
+        subs.forEach((ex) => {
+          const sa = el("a", { href: "#" + ex.id, class: "toc-ex", text: ex.dataset.title || "Latihan" });
+          exLinks.push({ ex, sa });
+          ul.append(el("li", {}, [sa]));
+        });
+        li.append(ul);
+      }
+      list.append(li);
+      items.push({ h, a });
+    });
+
+    const nav = el("nav", { class: "toc", id: "toc", "aria-label": "Daftar isi" }, [
+      el("div", { class: "toc-label", text: "Daftar isi" }),
+      el("a", { class: "toc-title", href: "#", text: h1 ? h1.textContent.trim() : document.title }),
+      list,
+    ]);
+    const toggle = el("button", { type: "button", class: "toc-toggle", "aria-controls": "toc", "aria-expanded": "false" }, [
+      document.createTextNode("☰ Daftar isi"),
+    ]);
+    const backdrop = el("div", { class: "toc-backdrop" });
+
+    const setOpen = (open) => {
+      document.body.classList.toggle("toc-open", open);
+      toggle.setAttribute("aria-expanded", String(open));
+    };
+    toggle.addEventListener("click", () => setOpen(!document.body.classList.contains("toc-open")));
+    backdrop.addEventListener("click", () => setOpen(false));
+    nav.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
+
+    document.body.classList.add("has-toc");
+    document.body.append(nav, backdrop, toggle);
+
+    // Highlight the section being read.
+    let ticking = false;
+    const update = () => {
+      ticking = false;
+      let current = null;
+      for (const it of items) {
+        if (it.h.getBoundingClientRect().top <= 140) current = it;
+      }
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      if (atBottom) current = items[items.length - 1];
+      items.forEach((it) => it.a.classList.toggle("active", it === current));
+    };
+    window.addEventListener("scroll", () => {
+      if (!ticking) { ticking = true; requestAnimationFrame(update); }
+    }, { passive: true });
+    update();
+
+    // Show which exercises are finished.
+    const refresh = () => exLinks.forEach(({ ex, sa }) => sa.classList.toggle("done", ex.classList.contains("is-done")));
+    document.addEventListener("pyplay:progress", refresh);
+    refresh();
   }
 
   /* ------------------------------------------------------------------ */
@@ -572,6 +660,7 @@
       updateProgress();
     }
 
+    buildToc();
     getRunner(); // start loading Python right away
   }
 
