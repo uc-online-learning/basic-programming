@@ -202,3 +202,14 @@ h2, .pg { scroll-margin-top: 16px; }
   body.has-toc main { padding-top: 56px; }
 }
 @media (prefers-reduced-motion: reduce) { .toc, body.has-toc main { transition: none; } }
+
+/* Show operators exactly as typed (>=, <=, !=, ==, ->).
+   Some code fonts, such as Cascadia Code on Windows, merge them into a
+   single symbol (≥, ≠). Students must see the real characters they type. */
+code, pre, kbd, samp, textarea,
+.CodeMirror, .CodeMirror pre, .pg-editor .CodeMirror pre.CodeMirror-line, .pg-editor .CodeMirror pre.CodeMirror-line-like,
+.anatomy, .pg-out-text, .pg-plain,
+.pg-stdin-text, .pg-guess, .res-grid pre, .err-block {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0, "clig" 0, "dlig" 0;
+}
