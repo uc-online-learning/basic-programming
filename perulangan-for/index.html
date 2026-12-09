@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Perulangan for — Pemrograman Dasar</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/lib/codemirror.css">
+  <link rel="stylesheet" href="../assets/css/course.css">
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/lib/codemirror.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/mode/python/python.js" defer></script>
+  <script src="../assets/js/playground.js" defer></script>
+</head>
+<body>
+<main>
+
+  <p class="eyebrow">Pemrograman Dasar · Python</p>
+  <h1>Perulangan dengan <code>for</code></h1>
+  <p class="lead">Membuat komputer mengerjakan hal yang sama berulang kali, tanpa menulis kode yang sama berulang kali.</p>
+
+  <div class="box goals">
+    <strong>Setelah mempelajari halaman ini, kamu dapat:</strong>
+    <ul>
+      <li>menulis perulangan <code>for</code> dengan <code>range()</code> dalam tiga bentuknya,</li>
+      <li>menggunakan variabel akumulator untuk menjumlahkan atau menghitung sesuatu di dalam perulangan,</li>
+      <li>menggabungkan <code>for</code> dengan <code>if</code> untuk menyelesaikan soal cerita.</li>
+    </ul>
+  </div>
+
+  <div class="box howto">
+    <strong>Cara memakai halaman ini</strong>
+    <ul>
+      <li>Semua kode di halaman ini bisa <strong>diubah dan dijalankan</strong>. Tekan <em>▶ Jalankan</em> atau <code>Ctrl</code> + <code>Enter</code>.</li>
+      <li>Jangan takut merusak kode. Tombol <em>↺ Reset</em> selalu mengembalikan kode awal.</li>
+      <li>Pada blok <em>Tebak</em>, tulis dulu tebakan outputmu sebelum menjalankan kode. Menebak dulu membuatmu benar-benar membaca kode.</li>
+      <li>Python berjalan langsung di browsermu. Saat pertama kali dibuka, Python perlu dimuat beberapa detik (lihat penanda di pojok kanan bawah).</li>
+    </ul>
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>1. Mengapa perlu perulangan?</h2>
+  <p>Bayangkan kamu diminta mencetak "Selamat pagi!" sebanyak 5 kali. Tanpa perulangan, kodenya seperti ini:</p>
+
+  <div class="py-playground" data-title="Tanpa perulangan">
+<textarea>
+print("Selamat pagi!")
+print("Selamat pagi!")
+print("Selamat pagi!")
+print("Selamat pagi!")
+print("Selamat pagi!")
+</textarea>
+  </div>
+
+  <p>Bagaimana kalau 100 kali? Atau sebanyak angka yang dimasukkan pengguna? Menyalin baris yang sama tidak lagi masuk akal. Dengan <code>for</code>, kodenya cukup dua baris:</p>
+
+  <div class="py-playground" data-title="Dengan perulangan for">
+<textarea>
+for i in range(5):
+    print("Selamat pagi!")
+</textarea>
+  </div>
+
+  <div class="box tip">
+    <strong>Coba sendiri:</strong> ubah angka <code>5</code> menjadi <code>100</code>, lalu jalankan lagi. Kemudian ubah isi <code>print</code> menjadi <code>print("Selamat pagi ke-", i)</code>. Apa yang kamu perhatikan tentang nilai <code>i</code>?
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>2. Anatomi perulangan <code>for</code></h2>
+
+  <div class="anatomy">
+    <div class="line"><span class="part p1">for i in</span> <span class="part p2">range(5)</span><span class="part p3">:</span></div>
+    <div class="line"><span class="part p4">    print(i)</span></div>
+    <ul class="legend">
+      <li style="--c:#1d5c8f"><strong><code>for i in</code></strong>: <code>i</code> adalah variabel yang berganti nilai di setiap putaran. Namanya bebas, misalnya <code>angka</code> atau <code>minggu</code>.</li>
+      <li style="--c:#c2741a"><strong><code>range(5)</code></strong>: deret nilai yang akan dilalui, yaitu 0, 1, 2, 3, 4.</li>
+      <li style="--c:#1f7a4d"><strong>Titik dua <code>:</code></strong> wajib ada di akhir baris <code>for</code>.</li>
+      <li style="--c:#8a3fa0"><strong>Badan perulangan</strong>: semua baris yang menjorok ke dalam (4 spasi) akan diulang.</li>
+    </ul>
+  </div>
+
+  <p>Perhatikan indentasi. Baris yang menjorok ikut diulang, sedangkan baris yang tidak menjorok dijalankan <em>setelah</em> perulangan selesai.</p>
+
+  <div class="py-predict" data-title="Di dalam atau di luar perulangan?">
+<textarea>
+for i in range(3):
+    print("Halo")
+print("Selesai")
+</textarea>
+    <div class="explain">
+      <p><code>print("Halo")</code> menjorok ke dalam, jadi diulang 3 kali. <code>print("Selesai")</code> tidak menjorok, jadi hanya dijalankan sekali setelah perulangan selesai.</p>
+    </div>
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>3. Tiga bentuk <code>range()</code></h2>
+
+  <table class="simple">
+    <tr><th>Bentuk</th><th>Arti</th><th>Contoh</th><th>Menghasilkan</th></tr>
+    <tr><td><code>range(stop)</code></td><td>dari 0 sampai sebelum <em>stop</em></td><td><code>range(5)</code></td><td>0, 1, 2, 3, 4</td></tr>
+    <tr><td><code>range(start, stop)</code></td><td>dari <em>start</em> sampai sebelum <em>stop</em></td><td><code>range(1, 6)</code></td><td>1, 2, 3, 4, 5</td></tr>
+    <tr><td><code>range(start, stop, step)</code></td><td>dari <em>start</em>, bertambah <em>step</em>, sampai sebelum <em>stop</em></td><td><code>range(0, 10, 2)</code></td><td>0, 2, 4, 6, 8</td></tr>
+  </table>
+
+  <p>Satu aturan yang sering terlupa: <strong>nilai <em>stop</em> tidak pernah ikut</strong>. Untuk menghitung 1 sampai 10, tulis <code>range(1, 11)</code>.</p>
+
+  <div class="py-playground" data-title="Eksperimen dengan range()">
+<textarea>
+# list(...) dipakai agar isi range terlihat sekaligus
+print(list(range(5)))
+print(list(range(1, 6)))
+print(list(range(0, 10, 2)))
+
+# Ubah angka-angka di bawah ini dan lihat hasilnya
+print(list(range(3, 8)))
+</textarea>
+  </div>
+
+  <div class="py-predict" data-title="Langkah 3">
+<textarea>
+for i in range(2, 11, 3):
+    print(i)
+</textarea>
+    <div class="explain">
+      <p>Mulai dari 2, lalu bertambah 3: 2, 5, 8. Langkah berikutnya adalah 11, tetapi 11 adalah nilai <em>stop</em>, jadi tidak ikut.</p>
+    </div>
+  </div>
+
+  <div class="py-predict" data-title="Hitung mundur">
+<textarea>
+for i in range(5, 0, -1):
+    print(i)
+print("Mulai!")
+</textarea>
+    <div class="explain">
+      <p>Dengan <em>step</em> negatif, nilainya berkurang: 5, 4, 3, 2, 1. Nilai 0 adalah <em>stop</em>, jadi tidak dicetak.</p>
+    </div>
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>4. Akumulator: menjumlahkan di dalam perulangan</h2>
+  <p>Banyak soal meminta kita menjumlahkan atau menghitung sesuatu. Polanya selalu sama:</p>
+  <ol>
+    <li>Siapkan variabel penampung <strong>sebelum</strong> perulangan, biasanya bernilai <code>0</code>.</li>
+    <li>Tambahkan nilainya <strong>di dalam</strong> perulangan.</li>
+    <li>Cetak hasilnya <strong>setelah</strong> perulangan selesai.</li>
+  </ol>
+
+  <div class="py-predict" data-title="Berapa nilai total?">
+<textarea>
+total = 0
+for angka in range(1, 5):
+    total = total + angka
+print(total)
+</textarea>
+    <div class="explain">
+      <p>Telusuri setiap putaran:</p>
+      <table class="simple">
+        <tr><th>Putaran</th><th><code>angka</code></th><th><code>total</code> sesudah putaran</th></tr>
+        <tr><td>1</td><td>1</td><td>0 + 1 = 1</td></tr>
+        <tr><td>2</td><td>2</td><td>1 + 2 = 3</td></tr>
+        <tr><td>3</td><td>3</td><td>3 + 3 = 6</td></tr>
+        <tr><td>4</td><td>4</td><td>6 + 4 = 10</td></tr>
+      </table>
+      <p><code>range(1, 5)</code> berhenti sebelum 5, jadi hasilnya 10, bukan 15.</p>
+    </div>
+  </div>
+
+  <p>Program di bawah meminta input dari pengguna. Isi kotak <em>Input</em> dengan angka lain, lalu jalankan ulang.</p>
+
+  <div class="py-playground" data-title="Jumlah 1 sampai n" data-stdin="10">
+<textarea>
+n = int(input("Sampai angka berapa? "))
+total = 0
+for i in range(1, n + 1):
+    total = total + i
+print("Jumlah 1 sampai", n, "adalah", total)
+</textarea>
+  </div>
+
+  <div class="box tip">
+    <strong>Mengapa <code>int(input())</code>?</strong> <code>input()</code> selalu menghasilkan teks. Teks <code>"10"</code> tidak bisa dipakai di <code>range()</code> atau dijumlahkan, jadi kita ubah dulu menjadi bilangan bulat dengan <code>int()</code>.
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>5. Perulangan pada teks dan daftar</h2>
+  <p><code>for</code> tidak hanya untuk angka. Perulangan bisa melewati setiap huruf dalam teks, atau setiap isi dalam daftar (list).</p>
+
+  <div class="py-playground" data-title="Melewati huruf dan isi daftar">
+<textarea>
+for huruf in "Python":
+    print(huruf)
+
+daftar_menu = ["nasi goreng", "mie ayam", "soto"]
+for menu in daftar_menu:
+    print("Menu hari ini:", menu)
+</textarea>
+  </div>
+
+  <h3>Menggabungkan <code>for</code> dan <code>if</code></h3>
+  <p>Di setiap putaran, kita bisa memeriksa sebuah kondisi. Contoh: menghitung bilangan genap dari 1 sampai 20.</p>
+
+  <div class="py-playground" data-title="Menghitung bilangan genap">
+<textarea>
+banyak_genap = 0
+for angka in range(1, 21):
+    if angka % 2 == 0:
+        banyak_genap = banyak_genap + 1
+print("Banyak bilangan genap:", banyak_genap)
+</textarea>
+  </div>
+
+  <div class="py-predict" data-title="Berapa huruf a?">
+<textarea>
+jumlah = 0
+for huruf in "banana":
+    if huruf == "a":
+        jumlah += 1
+print(jumlah)
+</textarea>
+    <div class="explain">
+      <p>Perulangan memeriksa setiap huruf: b, a, n, a, n, a. Huruf "a" muncul 3 kali, jadi <code>jumlah</code> bernilai 3. <code>jumlah += 1</code> adalah cara singkat menulis <code>jumlah = jumlah + 1</code>.</p>
+    </div>
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>6. Kesalahan yang sering terjadi</h2>
+  <table class="simple">
+    <tr><th>Kesalahan</th><th>Contoh</th><th>Perbaikan</th></tr>
+    <tr><td>Lupa titik dua</td><td><code>for i in range(5)</code></td><td><code>for i in range(5):</code></td></tr>
+    <tr><td>Badan perulangan tidak menjorok</td><td>baris <code>print</code> sejajar dengan <code>for</code></td><td>beri 4 spasi di awal baris</td></tr>
+    <tr><td>Lupa bahwa <em>stop</em> tidak ikut</td><td><code>range(1, 10)</code> untuk 1 sampai 10</td><td><code>range(1, 11)</code></td></tr>
+    <tr><td><code>print</code> hasil di dalam perulangan</td><td>total tercetak berkali-kali</td><td>pindahkan <code>print</code> ke luar perulangan</td></tr>
+    <tr><td>Akumulator dibuat di dalam perulangan</td><td><code>total = 0</code> di dalam <code>for</code></td><td>buat <code>total = 0</code> sebelum <code>for</code></td></tr>
+  </table>
+
+  <div class="py-exercise" id="perbaiki-jumlah" data-title="Perbaiki kode">
+    <div class="prompt">
+      <p>Program di bawah seharusnya membaca angka <code>n</code>, lalu mencetak jumlah 1 sampai <code>n</code> <strong>satu kali saja</strong>. Ada <strong>empat</strong> kesalahan di dalamnya. Temukan dan perbaiki semuanya.</p>
+      <p>Contoh: jika input <code>5</code>, output harus <code>Jumlah: 15</code>.</p>
+    </div>
+<textarea>
+n = int(input())
+total = 0
+for i in range(1, n)
+total = total + i
+    print("Jumlah:", total)
+</textarea>
+    <script type="application/json">
+      {"require": [{"pattern": "\\bfor\\b", "message": "Gunakan perulangan for."}],
+       "tests": [{"input": "5", "output": "Jumlah: 15"},
+                 {"input": "1", "output": "Jumlah: 1"},
+                 {"input": "100", "output": "Jumlah: 5050", "hidden": true}]}
+    </script>
+    <details><summary>Petunjuk</summary>
+      <p>Jalankan dulu kodenya dan baca pesan errornya. Setelah satu error diperbaiki, jalankan lagi untuk menemukan error berikutnya. Dua kesalahan terakhir tidak memunculkan error, tetapi hasilnya salah: periksa batas <code>range</code> dan posisi <code>print</code>.</p>
+    </details>
+    <details><summary>Lihat jawaban</summary>
+<pre>n = int(input())
+total = 0
+for i in range(1, n + 1):
+    total = total + i
+print("Jumlah:", total)</pre>
+    </details>
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>7. Latihan soal cerita</h2>
+  <p>Baca setiap cerita dengan teliti. Sebelum menulis kode, tanyakan pada dirimu: <em>apa inputnya, apa yang diulang, dan apa outputnya?</em></p>
+  <div class="box tip">
+    <strong>Tentang pemeriksaan:</strong> tombol <em>✓ Cek Jawaban</em> menjalankan programmu dengan beberapa input dan membandingkan outputnya. Teks di dalam <code>input("...")</code> bebas dan tidak ikut diperiksa, tetapi <strong>format output harus persis</strong> seperti contoh. Latihan ini tidak dinilai, jadi coba sebanyak yang kamu perlukan.
+  </div>
+
+  <div class="practice-progress"></div>
+
+  <div class="py-exercise" id="tabel-perkalian" data-title="Tabel perkalian Bu Sari">
+    <div class="prompt">
+      <p>Bu Sari, guru kelas 3 SD, ingin mencetak tabel perkalian untuk murid-muridnya. Ia cukup mengetik satu angka, lalu program mencetak perkalian angka itu dengan 1 sampai 10.</p>
+      <table class="simple">
+        <tr><th>Input</th><th>Output</th></tr>
+        <tr><td><code>3</code></td><td><code>3 x 1 = 3</code><br><code>3 x 2 = 6</code><br>…<br><code>3 x 10 = 30</code></td></tr>
+      </table>
+    </div>
+<textarea>
+angka = int(input("Masukkan angka: "))
+# Tulis perulanganmu di bawah ini
+
+</textarea>
+    <script type="application/json">
+      {"require": [{"pattern": "\\bfor\\b", "message": "Gunakan perulangan for (jangan menulis jawabannya satu per satu)."}],
+       "tests": [{"input": "3", "output": "3 x 1 = 3\n3 x 2 = 6\n3 x 3 = 9\n3 x 4 = 12\n3 x 5 = 15\n3 x 6 = 18\n3 x 7 = 21\n3 x 8 = 24\n3 x 9 = 27\n3 x 10 = 30"},
+                 {"input": "7", "output": "7 x 1 = 7\n7 x 2 = 14\n7 x 3 = 21\n7 x 4 = 28\n7 x 5 = 35\n7 x 6 = 42\n7 x 7 = 49\n7 x 8 = 56\n7 x 9 = 63\n7 x 10 = 70"},
+                 {"input": "12", "output": "12 x 1 = 12\n12 x 2 = 24\n12 x 3 = 36\n12 x 4 = 48\n12 x 5 = 60\n12 x 6 = 72\n12 x 7 = 84\n12 x 8 = 96\n12 x 9 = 108\n12 x 10 = 120", "hidden": true}]}
+    </script>
+    <details><summary>Petunjuk</summary>
+      <p>Yang berubah di setiap baris hanyalah pengalinya, dari 1 sampai 10. Gunakan <code>range(1, 11)</code>. Untuk mencetak teks dan angka sekaligus, f-string sangat membantu: <code>print(f"{angka} x {i} = {angka * i}")</code>.</p>
+    </details>
+    <details><summary>Lihat jawaban</summary>
+<pre>angka = int(input("Masukkan angka: "))
+for i in range(1, 11):
+    print(f"{angka} x {i} = {angka * i}")</pre>
+    </details>
+  </div>
+
+  <div class="py-exercise" id="tabungan-rina" data-title="Tabungan Rina">
+    <div class="prompt">
+      <p>Rina mulai menabung untuk membeli laptop. Pada minggu pertama ia menabung Rp10.000. Setiap minggu berikutnya, ia menabung Rp5.000 <strong>lebih banyak</strong> daripada minggu sebelumnya: minggu ke-2 Rp15.000, minggu ke-3 Rp20.000, dan seterusnya.</p>
+      <p>Buat program yang membaca jumlah minggu, lalu mencetak total tabungan Rina setelah minggu tersebut.</p>
+      <table class="simple">
+        <tr><th>Input</th><th>Output</th><th>Penjelasan</th></tr>
+        <tr><td><code>3</code></td><td><code>Total tabungan: 45000</code></td><td>10000 + 15000 + 20000</td></tr>
+      </table>
+    </div>
+<textarea>
+minggu = int(input("Berapa minggu? "))
+
+</textarea>
+    <script type="application/json">
+      {"require": [{"pattern": "\\bfor\\b", "message": "Gunakan perulangan for."}],
+       "tests": [{"input": "1", "output": "Total tabungan: 10000"},
+                 {"input": "3", "output": "Total tabungan: 45000"},
+                 {"input": "10", "output": "Total tabungan: 325000", "hidden": true}]}
+    </script>
+    <details><summary>Petunjuk</summary>
+      <p>Ada dua nilai yang berubah: <em>setoran minggu ini</em> (naik 5000 setiap putaran) dan <em>total tabungan</em> (bertambah sebesar setoran). Siapkan keduanya sebelum perulangan.</p>
+    </details>
+    <details><summary>Lihat jawaban</summary>
+<pre>minggu = int(input("Berapa minggu? "))
+setoran = 10000
+total = 0
+for m in range(minggu):
+    total = total + setoran
+    setoran = setoran + 5000
+print("Total tabungan:", total)</pre>
+    </details>
+  </div>
+
+  <div class="py-exercise" id="segitiga-bintang" data-title="Hiasan segitiga">
+    <div class="prompt">
+      <p>Dimas sedang membuat hiasan teks untuk spanduk acara kampus. Ia ingin segitiga dari tanda bintang: baris pertama berisi 1 bintang, baris kedua 2 bintang, dan seterusnya sampai sebanyak angka yang dimasukkan.</p>
+      <table class="simple">
+        <tr><th>Input</th><th>Output</th></tr>
+        <tr><td><code>3</code></td><td><code>*</code><br><code>**</code><br><code>***</code></td></tr>
+      </table>
+    </div>
+<textarea>
+tinggi = int(input("Tinggi segitiga: "))
+
+</textarea>
+    <script type="application/json">
+      {"require": [{"pattern": "\\bfor\\b", "message": "Gunakan perulangan for."}],
+       "tests": [{"input": "3", "output": "*\n**\n***"},
+                 {"input": "1", "output": "*"},
+                 {"input": "5", "output": "*\n**\n***\n****\n*****", "hidden": true}]}
+    </script>
+    <details><summary>Petunjuk</summary>
+      <p>Di Python, teks bisa dikalikan dengan angka: <code>"*" * 3</code> menghasilkan <code>***</code>. Coba di blok Coba mana pun di atas.</p>
+    </details>
+    <details><summary>Lihat jawaban</summary>
+<pre>tinggi = int(input("Tinggi segitiga: "))
+for baris in range(1, tinggi + 1):
+    print("*" * baris)</pre>
+    </details>
+  </div>
+
+  <div class="py-exercise" id="rekap-kelulusan" data-title="Rekap kelulusan">
+    <div class="prompt">
+      <p>Pak Budi selesai memeriksa ujian. Mahasiswa dinyatakan <strong>lulus jika nilainya 70 atau lebih</strong>. Program menerima input berupa banyaknya mahasiswa, lalu nilai setiap mahasiswa satu per satu. Setelah semua nilai dimasukkan, program mencetak banyaknya mahasiswa yang lulus dan tidak lulus.</p>
+      <table class="simple">
+        <tr><th>Input</th><th>Output</th></tr>
+        <tr><td><code>4</code><br><code>80</code><br><code>65</code><br><code>70</code><br><code>90</code></td><td><code>Lulus: 3</code><br><code>Tidak lulus: 1</code></td></tr>
+      </table>
+      <p>Baris pertama input (<code>4</code>) adalah banyaknya mahasiswa, bukan nilai.</p>
+    </div>
+<textarea>
+banyak = int(input("Banyak mahasiswa: "))
+
+</textarea>
+    <script type="application/json">
+      {"require": [{"pattern": "\\bfor\\b", "message": "Gunakan perulangan for."}],
+       "tests": [{"input": "4\n80\n65\n70\n90", "output": "Lulus: 3\nTidak lulus: 1"},
+                 {"input": "3\n50\n60\n69", "output": "Lulus: 0\nTidak lulus: 3"},
+                 {"input": "1\n70", "output": "Lulus: 1\nTidak lulus: 0", "hidden": true}]}
+    </script>
+    <details><summary>Petunjuk</summary>
+      <p><code>input()</code> untuk nilai harus berada <strong>di dalam</strong> perulangan, karena ada satu nilai untuk setiap mahasiswa. Perhatikan juga kata "70 atau lebih": operator mana yang tepat, <code>&gt;</code> atau <code>&gt;=</code>?</p>
+    </details>
+    <details><summary>Lihat jawaban</summary>
+<pre>banyak = int(input("Banyak mahasiswa: "))
+lulus = 0
+for i in range(banyak):
+    nilai = int(input(f"Nilai mahasiswa ke-{i + 1}: "))
+    if nilai &gt;= 70:
+        lulus = lulus + 1
+print("Lulus:", lulus)
+print("Tidak lulus:", banyak - lulus)</pre>
+    </details>
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>Ringkasan</h2>
+  <ul>
+    <li><code>for variabel in range(...):</code> mengulang badan perulangan untuk setiap nilai dalam deret.</li>
+    <li><code>range(stop)</code>, <code>range(start, stop)</code>, dan <code>range(start, stop, step)</code>. Nilai <em>stop</em> tidak pernah ikut.</li>
+    <li>Baris yang menjorok ke dalam diulang. Baris yang tidak menjorok dijalankan setelah perulangan selesai.</li>
+    <li>Pola akumulator: siapkan sebelum perulangan, ubah di dalam, cetak setelahnya.</li>
+    <li><code>for</code> juga bisa melewati setiap huruf dalam teks dan setiap isi list.</li>
+  </ul>
+
+  <footer class="page-foot">
+    Pemrograman Dasar · Materi belajar mandiri, tidak dinilai. Kode dijalankan di browsermu dengan Pyodide.
+  </footer>
+</main>
+</body>
+</html>

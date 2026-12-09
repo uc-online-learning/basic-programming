@@ -1,0 +1,580 @@
+/*
+ * playground.js — interactive Python blocks for course pages.
+ *
+ * Components (write them in plain HTML, see README.md):
+ *   <div class="py-playground">  editable, runnable example
+ *   <div class="py-predict">     "guess the output first, then run"
+ *   <div class="py-exercise">    exercise with automatic checks (ungraded)
+ *
+ * Python runs in the student's browser with Pyodide, inside a Web Worker.
+ */
+(function () {
+  "use strict";
+
+  const SCRIPT_URL = document.currentScript.src;
+  const ASSET_BASE = new URL(".", SCRIPT_URL).href;
+  const PYODIDE_BASE = window.PYODIDE_BASE || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
+  const TIMEOUT_MS = window.PY_TIMEOUT_MS || 5000;
+  const STORAGE_KEY = "pyplay:" + location.pathname;
+
+  /* ------------------------------------------------------------------ */
+  /* Small helpers                                                       */
+  /* ------------------------------------------------------------------ */
+
+  function el(tag, attrs, children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v === null || v === undefined || v === false) continue;
+        if (k === "class") node.className = v;
+        else if (k === "text") node.textContent = v;
+        else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+        else node.setAttribute(k, v === true ? "" : v);
+      }
+    }
+    (children || []).forEach((c) => c && node.append(c));
+    return node;
+  }
+
+  // Remove common indentation and blank first/last lines, so code can be
+  // written indented inside the HTML.
+  function dedent(text) {
+    const lines = text.replace(/\r\n/g, "\n").replace(/\t/g, "    ").split("\n");
+    while (lines.length && !lines[0].trim()) lines.shift();
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    const indents = lines.filter((l) => l.trim()).map((l) => l.match(/^ */)[0].length);
+    const min = indents.length ? Math.min(...indents) : 0;
+    return lines.map((l) => l.slice(min)).join("\n");
+  }
+
+  function normalizeOutput(text) {
+    return (text || "")
+      .replace(/\r\n/g, "\n")
+      .split("\n")
+      .map((l) => l.replace(/\s+$/, ""))
+      .join("\n")
+      .replace(/\n+$/, "");
+  }
+
+  function loadProgress() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    } catch (e) {
+      return {};
+    }
+  }
+  function saveProgress(p) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+    } catch (e) {
+      /* storage unavailable: progress is just not remembered */
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Friendly error hints (Bahasa Indonesia)                             */
+  /* ------------------------------------------------------------------ */
+
+  function hintFor(error) {
+    if (!error) return "";
+    const [type, ...rest] = error.split("|");
+    const m = rest.join("|");
+    if (type === "Timeout")
+      return "Program dihentikan karena berjalan lebih dari " + TIMEOUT_MS / 1000 +
+        " detik. Kemungkinan ada perulangan yang tidak pernah berhenti (infinite loop). Periksa kondisi perulanganmu.";
+    if (type === "OutputLimit")
+      return "Output terlalu panjang, jadi program dihentikan. Kemungkinan ada perulangan yang mencetak tanpa henti.";
+    if (type === "IndentationError" || type === "TabError")
+      return "Periksa indentasi (spasi di awal baris). Baris di dalam blok for/if harus menjorok ke dalam dengan jumlah spasi yang sama, biasanya 4 spasi.";
+    if (type === "SyntaxError") {
+      if (/expected ':'/.test(m)) return "Sepertinya ada titik dua (:) yang terlupa di akhir baris for, if, else, atau def.";
+      if (/never closed|unterminated|EOL|EOF/.test(m)) return "Ada tanda kurung atau tanda kutip yang belum ditutup.";
+      return "Ada penulisan yang tidak sesuai aturan Python. Periksa titik dua, tanda kurung, dan tanda kutip di sekitar baris yang ditunjuk.";
+    }
+    if (type === "NameError")
+      return "Ada nama variabel atau fungsi yang belum dibuat, atau salah ketik. Ingat: Python membedakan huruf besar dan kecil (Total berbeda dengan total).";
+    if (type === "TypeError") {
+      if (/interpreted as an integer/.test(m)) return "range() hanya menerima bilangan bulat. Jika nilainya dari input(), ubah dulu dengan int(...).";
+      if (/concatenate|unsupported operand|must be str/.test(m))
+        return "Kamu mencampur teks (str) dan angka (int/float). Ubah input menjadi angka dengan int(...), atau gunakan f-string untuk menggabungkan teks dan angka.";
+      return "Ada operasi yang dipakai pada tipe data yang tidak cocok. Periksa tipe setiap variabel.";
+    }
+    if (type === "ValueError" && /invalid literal for int/.test(m))
+      return "int() hanya bisa mengubah teks yang berisi bilangan bulat. Periksa isi kotak Input.";
+    if (type === "EOFError")
+      return "Program memanggil input() lebih banyak daripada jumlah baris di kotak Input. Tambahkan baris input, satu baris untuk setiap input().";
+    if (type === "ZeroDivisionError") return "Ada pembagian dengan nol.";
+    if (type === "IndexError") return "Indeks yang diakses berada di luar panjang list atau string. Ingat, indeks dimulai dari 0.";
+    if (type === "LoadError") return "Python gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.";
+    return "";
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Python runner (one shared worker, runs queued one at a time)        */
+  /* ------------------------------------------------------------------ */
+
+  const statusPill = el("div", { class: "py-status loading", role: "status", text: "Memuat Python…" });
+
+  function setStatus(kind, text) {
+    statusPill.className = "py-status " + kind;
+    statusPill.textContent = text;
+  }
+
+  class Runner {
+    constructor() {
+      this.seq = 0;
+      this.queue = Promise.resolve();
+      this.firstLoad = true;
+      this.start();
+    }
+
+    start() {
+      this.loadFailed = false;
+      this.worker = new Worker(ASSET_BASE + "py-worker.js", { type: "module" });
+      this.listeners = new Map();
+      this.ready = new Promise((resolve) => {
+        this.worker.addEventListener("message", (e) => {
+          const msg = e.data;
+          if (msg.type === "ready") {
+            setStatus("ready", "Python " + msg.pyVersion + " siap");
+            this.firstLoad = false;
+            resolve(true);
+          } else if (msg.type === "load-error") {
+            this.loadFailed = true;
+            console.error("Pyodide failed to load:", msg.message);
+            setStatus("error", "Python gagal dimuat");
+            resolve(false);
+          } else if (this.listeners.has(msg.id)) {
+            this.listeners.get(msg.id)(msg);
+          }
+        });
+      });
+      if (!this.firstLoad) setStatus("loading", "Menyiapkan ulang Python…");
+      this.worker.postMessage({ type: "init", base: PYODIDE_BASE });
+    }
+
+    run(code, stdin, opts) {
+      const job = this.queue.then(() => this._run(code, stdin, opts || {}));
+      this.queue = job.catch(() => {});
+      return job;
+    }
+
+    async _run(code, stdin, opts) {
+      const ok = await this.ready;
+      if (!ok) return { stdout: "", stderr: "", error: "LoadError|" };
+      const id = ++this.seq;
+      const result = { stdout: "", stderr: "", error: null };
+      return new Promise((resolve) => {
+        const finish = () => {
+          clearTimeout(timer);
+          this.listeners.delete(id);
+          resolve(result);
+        };
+        const timer = setTimeout(() => {
+          this.worker.terminate();
+          result.error = "Timeout|";
+          finish();
+          this.start(); // fresh Python for the next run
+        }, TIMEOUT_MS);
+        this.listeners.set(id, (msg) => {
+          if (msg.type === "out") {
+            result[msg.stream] += msg.text;
+            if (opts.onOutput) opts.onOutput(msg.stream, msg.text);
+          } else if (msg.type === "done") {
+            result.error = msg.error;
+            finish();
+          }
+        });
+        this.worker.postMessage({ type: "run", id, code, stdin, echo: !!opts.echo });
+      });
+    }
+  }
+
+  let runner = null;
+  function getRunner() {
+    if (!runner) runner = new Runner();
+    return runner;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Code editor (CodeMirror 5 if available, plain textarea otherwise)   */
+  /* ------------------------------------------------------------------ */
+
+  function makeEditor(container, code, options) {
+    const readOnly = !!(options && options.readOnly);
+    const onRun = options && options.onRun;
+    const onChange = options && options.onChange;
+    const wrap = el("div", { class: "pg-editor" });
+    container.append(wrap);
+
+    if (window.CodeMirror) {
+      const cm = window.CodeMirror(wrap, {
+        value: code,
+        mode: "python",
+        lineNumbers: true,
+        indentUnit: 4,
+        tabSize: 4,
+        readOnly: readOnly ? "nocursor" : false,
+        viewportMargin: Infinity,
+        extraKeys: {
+          Tab: (c) => (c.somethingSelected() ? c.indentSelection("add") : c.replaceSelection("    ", "end")),
+          "Shift-Tab": (c) => c.indentSelection("subtract"),
+          "Ctrl-Enter": () => onRun && onRun(),
+          "Cmd-Enter": () => onRun && onRun(),
+        },
+      });
+      if (onChange) cm.on("change", () => onChange(cm.getValue()));
+      return { getValue: () => cm.getValue(), setValue: (v) => cm.setValue(v), refresh: () => cm.refresh() };
+    }
+
+    const ta = el("textarea", { class: "pg-plain", spellcheck: "false", rows: "1" });
+    ta.value = code;
+    ta.readOnly = readOnly;
+    const resize = () => {
+      ta.style.height = "auto";
+      ta.style.height = ta.scrollHeight + 4 + "px";
+    };
+    ta.addEventListener("input", () => {
+      resize();
+      if (onChange) onChange(ta.value);
+    });
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Tab" && !readOnly) {
+        e.preventDefault();
+        const s = ta.selectionStart;
+        ta.setRangeText("    ", s, ta.selectionEnd, "end");
+        resize();
+      } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        if (onRun) onRun();
+      }
+    });
+    wrap.append(ta);
+    requestAnimationFrame(resize);
+    return { getValue: () => ta.value, setValue: (v) => { ta.value = v; resize(); }, refresh: resize };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Shared UI pieces                                                    */
+  /* ------------------------------------------------------------------ */
+
+  function button(label, cls, onclick, title) {
+    return el("button", { type: "button", class: "pg-btn " + (cls || ""), onclick, title }, [document.createTextNode(label)]);
+  }
+
+  function outputPanel() {
+    const pre = el("pre", { class: "pg-out-text" });
+    const hint = el("div", { class: "pg-hint", hidden: true });
+    const panel = el("div", { class: "pg-out", hidden: true }, [el("div", { class: "pg-label", text: "Output" }), pre, hint]);
+    return {
+      panel,
+      clear() {
+        panel.hidden = false;
+        pre.textContent = "";
+        pre.classList.remove("empty");
+        hint.hidden = true;
+      },
+      append(stream, text) {
+        const sofar = pre.textContent;
+        if (stream === "stderr" && sofar && !sofar.endsWith("\n")) text = "\n" + text;
+        const span = el("span", { class: stream === "stderr" ? "err" : "" });
+        span.textContent = text;
+        pre.append(span);
+      },
+      finish(result) {
+        if (!result.stdout && !result.stderr && !result.error) {
+          pre.textContent = "(program selesai tanpa output)";
+          pre.classList.add("empty");
+        }
+        const h = hintFor(result.error);
+        if (result.error && result.error.startsWith("Timeout")) pre.append(el("span", { class: "err", text: (pre.textContent && !pre.textContent.endsWith("\n") ? "\n" : "") + "[Dihentikan: melewati batas waktu]" }));
+        hint.hidden = !h;
+        hint.textContent = h ? "Petunjuk: " + h : "";
+      },
+    };
+  }
+
+  function stdinBox(initial) {
+    const ta = el("textarea", { class: "pg-stdin-text", rows: "2", spellcheck: "false", placeholder: "Contoh:\n5" });
+    ta.value = initial || "";
+    const box = el("div", { class: "pg-stdin", hidden: true }, [
+      el("label", { class: "pg-label", text: "Input untuk program (satu baris untuk setiap input())" }),
+      ta,
+    ]);
+    return {
+      box,
+      get value() { return ta.value; },
+      set value(v) { ta.value = v; },
+      update(code) { box.hidden = !/\binput\s*\(/.test(code); },
+    };
+  }
+
+  function header(title, kind, actions) {
+    return el("div", { class: "pg-head" }, [
+      el("span", { class: "pg-kind k-" + kind, text: kind === "pg" ? "Coba" : kind === "predict" ? "Tebak" : "Latihan" }),
+      el("span", { class: "pg-title", text: title || "" }),
+      el("span", { class: "pg-actions" }, actions),
+    ]);
+  }
+
+  function takeCode(root) {
+    const ta = root.querySelector(":scope > textarea, :scope > .code");
+    if (!ta) return "";
+    const code = dedent(ta.value !== undefined && ta.tagName === "TEXTAREA" ? ta.value : ta.textContent);
+    ta.remove();
+    return code;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* <div class="py-playground">                                         */
+  /* ------------------------------------------------------------------ */
+
+  function setupPlayground(root) {
+    const original = takeCode(root);
+    const rest = Array.from(root.childNodes);
+    root.textContent = "";
+    root.classList.add("pg");
+
+    let editor;
+    const out = outputPanel();
+    const stdin = stdinBox(root.dataset.stdin ? root.dataset.stdin.replace(/\\n/g, "\n") : "");
+    const runBtn = button("▶ Jalankan", "primary", () => run(), "Ctrl+Enter");
+
+    async function run() {
+      runBtn.disabled = true;
+      runBtn.textContent = "Menjalankan…";
+      out.clear();
+      const result = await getRunner().run(editor.getValue(), stdin.value, { echo: true, onOutput: (s, t) => out.append(s, t) });
+      out.finish(result);
+      runBtn.disabled = false;
+      runBtn.textContent = "▶ Jalankan";
+    }
+
+    root.append(header(root.dataset.title, "pg", [
+      button("↺ Reset", "", () => { editor.setValue(original); out.panel.hidden = true; stdin.update(original); }, "Kembalikan kode awal"),
+      runBtn,
+    ]));
+    rest.forEach((n) => root.append(n));
+    editor = makeEditor(root, original, { onRun: run, onChange: (c) => stdin.update(c) });
+    root.append(stdin.box, out.panel);
+    stdin.update(original);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* <div class="py-predict">                                            */
+  /* ------------------------------------------------------------------ */
+
+  function setupPredict(root) {
+    const code = takeCode(root);
+    const explain = root.querySelector(":scope > .explain");
+    if (explain) explain.remove();
+    const rest = Array.from(root.childNodes);
+    root.textContent = "";
+    root.classList.add("pg", "predict");
+
+    const guess = el("textarea", { class: "pg-guess", rows: "3", spellcheck: "false", placeholder: "Tulis tebakan output di sini, persis seperti yang akan dicetak…" });
+    const verdict = el("div", { class: "pg-verdict", hidden: true });
+    const out = outputPanel();
+    const runBtn = button("▶ Jalankan & cek tebakan", "primary", () => run());
+
+    async function run() {
+      if (!guess.value.trim()) {
+        guess.focus();
+        guess.classList.add("shake");
+        setTimeout(() => guess.classList.remove("shake"), 400);
+        return;
+      }
+      runBtn.disabled = true;
+      out.clear();
+      const result = await getRunner().run(code, root.dataset.stdin || "", { echo: true, onOutput: (s, t) => out.append(s, t) });
+      out.finish(result);
+      const ok = normalizeOutput(guess.value) === normalizeOutput(result.stdout);
+      verdict.hidden = false;
+      verdict.className = "pg-verdict " + (ok ? "ok" : "no");
+      verdict.textContent = ok ? "Tebakanmu tepat!" : "Belum tepat. Bandingkan tebakanmu dengan output di bawah, lalu cari di baris mana pemahamanmu berbeda.";
+      if (explain) explain.hidden = false;
+      runBtn.disabled = false;
+    }
+
+    root.append(header(root.dataset.title, "predict", [runBtn]));
+    rest.forEach((n) => root.append(n));
+    makeEditor(root, code, { readOnly: true });
+    root.append(el("label", { class: "pg-label", text: "Tebakan output kamu" }), guess, verdict, out.panel);
+    if (explain) {
+      explain.hidden = true;
+      explain.classList.add("pg-explain");
+      root.append(explain);
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* <div class="py-exercise">                                           */
+  /* ------------------------------------------------------------------ */
+
+  const exercises = [];
+  const progressBar = { node: null };
+
+  function updateProgress() {
+    if (!progressBar.node) return;
+    const done = exercises.filter((e) => e.done).length;
+    progressBar.node.querySelector(".pp-count").textContent = done + " / " + exercises.length;
+    progressBar.node.querySelector(".pp-fill").style.width = exercises.length ? (100 * done) / exercises.length + "%" : "0";
+  }
+
+  function stripComments(code) {
+    return code.split("\n").map((l) => l.replace(/#.*$/, "")).join("\n");
+  }
+
+  function setupExercise(root, index) {
+    const key = root.id || "latihan-" + (index + 1);
+    const starter = takeCode(root);
+    const specNode = root.querySelector(':scope > script[type="application/json"]');
+    let spec = { tests: [] };
+    try {
+      spec = JSON.parse(specNode ? specNode.textContent : "{}");
+    } catch (e) {
+      console.error("Invalid exercise JSON in", key, e);
+    }
+    if (specNode) specNode.remove();
+    const tests = spec.tests || [];
+    const requirements = spec.require || [];
+
+    const extras = Array.from(root.querySelectorAll(":scope > details"));
+    extras.forEach((d) => d.remove());
+    const rest = Array.from(root.childNodes);
+    root.textContent = "";
+    root.classList.add("pg", "exercise");
+
+    const progress = loadProgress();
+    const state = { done: !!(progress[key] && progress[key].done) };
+    exercises.push(state);
+
+    const badge = el("span", { class: "pg-done", text: "Selesai ✓", hidden: !state.done });
+    const out = outputPanel();
+    const stdin = stdinBox(tests[0] ? tests[0].input || "" : "");
+    const results = el("div", { class: "pg-results", hidden: true });
+    let editor;
+
+    const runBtn = button("▶ Jalankan", "", () => runOnce(), "Ctrl+Enter");
+    const checkBtn = button("✓ Cek Jawaban", "primary", () => check());
+
+    async function runOnce() {
+      runBtn.disabled = true;
+      out.clear();
+      results.hidden = true;
+      const result = await getRunner().run(editor.getValue(), stdin.value, { echo: true, onOutput: (s, t) => out.append(s, t) });
+      out.finish(result);
+      runBtn.disabled = false;
+    }
+
+    async function check() {
+      checkBtn.disabled = true;
+      checkBtn.textContent = "Memeriksa…";
+      out.panel.hidden = true;
+      results.hidden = false;
+      results.textContent = "";
+      const code = editor.getValue();
+      let allPass = true;
+
+      const bare = stripComments(code);
+      for (const req of requirements) {
+        if (!new RegExp(req.pattern).test(bare)) {
+          allPass = false;
+          results.append(el("div", { class: "res fail" }, [el("strong", { text: "✗ Syarat: " }), document.createTextNode(req.message)]));
+        }
+      }
+
+      for (let i = 0; i < tests.length; i++) {
+        const t = tests[i];
+        const r = await getRunner().run(code, t.input || "", { echo: false });
+        const pass = !r.error && normalizeOutput(r.stdout) === normalizeOutput(t.output);
+        if (!pass) allPass = false;
+        const row = el("div", { class: "res " + (pass ? "pass" : "fail") }, [
+          el("strong", { text: (pass ? "✓ " : "✗ ") + "Uji " + (i + 1) + (t.label ? " — " + t.label : "") }),
+        ]);
+        if (!pass && !t.hidden) {
+          const grid = el("div", { class: "res-grid" }, [
+            el("div", {}, [el("div", { class: "pg-label", text: "Input" }), el("pre", { text: t.input || "(tanpa input)" })]),
+            el("div", {}, [el("div", { class: "pg-label", text: "Output yang diharapkan" }), el("pre", { text: normalizeOutput(t.output) })]),
+            el("div", {}, [el("div", { class: "pg-label", text: "Output programmu" }), el("pre", { text: normalizeOutput(r.stdout) || "(kosong)" })]),
+          ]);
+          row.append(grid);
+          if (r.stderr) row.append(el("pre", { class: "err-block", text: r.stderr.trim() }));
+          const h = hintFor(r.error);
+          if (h) row.append(el("div", { class: "pg-hint", text: "Petunjuk: " + h }));
+        } else if (!pass && t.hidden) {
+          row.append(el("div", { class: "muted", text: "Ini uji tersembunyi. Coba pikirkan kasus lain yang mungkin belum ditangani programmu." }));
+        }
+        results.append(row);
+        if (r.error && /^(SyntaxError|IndentationError|TabError)\|/.test(r.error)) {
+          if (i < tests.length - 1)
+            results.append(el("div", { class: "res fail" }, [
+              el("strong", { text: "Uji berikutnya dilewati" }),
+              el("div", { class: "muted", text: "Perbaiki dulu kesalahan penulisan kode di atas, lalu cek lagi." }),
+            ]));
+          break;
+        }
+      }
+
+      const summary = el("div", { class: "res-summary " + (allPass ? "pass" : "fail") }, [
+        document.createTextNode(allPass ? "Semua uji lolos. Kerja bagus!" : "Belum semua uji lolos. Perbaiki programmu, lalu cek lagi."),
+      ]);
+      results.prepend(summary);
+
+      if (allPass) {
+        state.done = true;
+        badge.hidden = false;
+        const p = loadProgress();
+        p[key] = { done: true, code };
+        saveProgress(p);
+        updateProgress();
+      }
+      checkBtn.disabled = false;
+      checkBtn.textContent = "✓ Cek Jawaban";
+    }
+
+    const saved = progress[key] && progress[key].code;
+    root.append(header(root.dataset.title, "ex", [
+      badge,
+      button("↺ Reset", "", () => { editor.setValue(starter); stdin.update(starter); }, "Kembalikan kode awal"),
+      runBtn,
+      checkBtn,
+    ]));
+    rest.forEach((n) => root.append(n));
+    editor = makeEditor(root, saved || starter, { onRun: runOnce, onChange: (c) => stdin.update(c) });
+    root.append(stdin.box, out.panel, results);
+    extras.forEach((d) => root.append(d));
+    stdin.update(saved || starter);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Page boot                                                           */
+  /* ------------------------------------------------------------------ */
+
+  function boot() {
+    document.body.append(statusPill);
+
+    // When the page is shown inside Moodle (iframe), offer a full-screen link.
+    if (window.self !== window.top) {
+      document.body.classList.add("in-frame");
+      const link = el("a", { class: "open-full", href: location.href, target: "_blank", rel: "noopener", text: "Buka di tab baru ↗" });
+      document.body.append(link);
+    }
+
+    document.querySelectorAll(".py-playground").forEach(setupPlayground);
+    document.querySelectorAll(".py-predict").forEach(setupPredict);
+    document.querySelectorAll(".py-exercise").forEach(setupExercise);
+
+    progressBar.node = document.querySelector(".practice-progress");
+    if (progressBar.node) {
+      progressBar.node.innerHTML =
+        '<span>Latihan selesai</span><span class="pp-track"><span class="pp-fill"></span></span><span class="pp-count"></span>';
+      updateProgress();
+    }
+
+    getRunner(); // start loading Python right away
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();

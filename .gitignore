@@ -1,0 +1,19 @@
+README.md
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor settings
+.vscode/
+.idea/
+
+# Local scratch and drafts (not for students)
+drafts/
+*.bak
+*.tmp
+
+# Python cache (if you test scripts locally)
+__pycache__/
+*.pyc
