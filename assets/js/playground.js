@@ -75,8 +75,9 @@
   /* Friendly error hints (Bahasa Indonesia)                             */
   /* ------------------------------------------------------------------ */
 
-  function hintFor(error) {
+  function hintFor(error, code) {
     if (!error) return "";
+    code = code || "";
     const [type, ...rest] = error.split("|");
     const m = rest.join("|");
     if (type === "Timeout")
@@ -87,6 +88,8 @@
     if (type === "IndentationError" || type === "TabError")
       return "Periksa indentasi (spasi di awal baris). Baris di dalam blok for/if harus menjorok ke dalam dengan jumlah spasi yang sama, biasanya 4 spasi.";
     if (type === "SyntaxError") {
+      if (/=>|=</.test(code)) return "Operator perbandingan ditulis >= dan <= (tanda sama dengan di belakang), bukan => atau =<.";
+      if (/Maybe you meant '=='/.test(m)) return "Untuk membandingkan, gunakan dua tanda sama dengan (==). Satu tanda (=) dipakai untuk menyimpan nilai ke variabel.";
       if (/expected ':'/.test(m)) return "Sepertinya ada titik dua (:) yang terlupa di akhir baris for, if, else, atau def.";
       if (/never closed|unterminated|EOL|EOF/.test(m)) return "Ada tanda kurung atau tanda kutip yang belum ditutup.";
       return "Ada penulisan yang tidak sesuai aturan Python. Periksa titik dua, tanda kurung, dan tanda kutip di sekitar baris yang ditunjuk.";
@@ -94,6 +97,8 @@
     if (type === "NameError")
       return "Ada nama variabel atau fungsi yang belum dibuat, atau salah ketik. Ingat: Python membedakan huruf besar dan kecil (Total berbeda dengan total).";
     if (type === "TypeError") {
+      if (/not supported between instances of 'str' and '(int|float)'|not supported between instances of '(int|float)' and 'str'/.test(m))
+        return "Kamu membandingkan teks (str) dengan angka. Hasil input() selalu berupa teks, jadi ubah dulu dengan int(...) atau float(...).";
       if (/interpreted as an integer/.test(m)) return "range() hanya menerima bilangan bulat. Jika nilainya dari input(), ubah dulu dengan int(...).";
       if (/concatenate|unsupported operand|must be str/.test(m))
         return "Kamu mencampur teks (str) dan angka (int/float). Ubah input menjadi angka dengan int(...), atau gunakan f-string untuk menggabungkan teks dan angka.";
@@ -281,12 +286,12 @@
         span.textContent = text;
         pre.append(span);
       },
-      finish(result) {
+      finish(result, code) {
         if (!result.stdout && !result.stderr && !result.error) {
           pre.textContent = "(program selesai tanpa output)";
           pre.classList.add("empty");
         }
-        const h = hintFor(result.error);
+        const h = hintFor(result.error, code);
         if (result.error && result.error.startsWith("Timeout")) pre.append(el("span", { class: "err", text: (pre.textContent && !pre.textContent.endsWith("\n") ? "\n" : "") + "[Dihentikan: melewati batas waktu]" }));
         hint.hidden = !h;
         hint.textContent = h ? "Petunjuk: " + h : "";
@@ -345,7 +350,7 @@
       runBtn.textContent = "Menjalankan…";
       out.clear();
       const result = await getRunner().run(editor.getValue(), stdin.value, { echo: true, onOutput: (s, t) => out.append(s, t) });
-      out.finish(result);
+      out.finish(result, editor.getValue());
       runBtn.disabled = false;
       runBtn.textContent = "▶ Jalankan";
     }
@@ -387,7 +392,7 @@
       runBtn.disabled = true;
       out.clear();
       const result = await getRunner().run(code, root.dataset.stdin || "", { echo: true, onOutput: (s, t) => out.append(s, t) });
-      out.finish(result);
+      out.finish(result, code);
       const ok = normalizeOutput(guess.value) === normalizeOutput(result.stdout);
       verdict.hidden = false;
       verdict.className = "pg-verdict " + (ok ? "ok" : "no");
@@ -465,7 +470,7 @@
       out.clear();
       results.hidden = true;
       const result = await getRunner().run(editor.getValue(), stdin.value, { echo: true, onOutput: (s, t) => out.append(s, t) });
-      out.finish(result);
+      out.finish(result, editor.getValue());
       runBtn.disabled = false;
     }
 
@@ -502,7 +507,7 @@
           ]);
           row.append(grid);
           if (r.stderr) row.append(el("pre", { class: "err-block", text: r.stderr.trim() }));
-          const h = hintFor(r.error);
+          const h = hintFor(r.error, code);
           if (h) row.append(el("div", { class: "pg-hint", text: "Petunjuk: " + h }));
         } else if (!pass && t.hidden) {
           row.append(el("div", { class: "muted", text: "Ini uji tersembunyi. Coba pikirkan kasus lain yang mungkin belum ditangani programmu." }));

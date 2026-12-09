@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Percabangan if — Pemrograman Dasar</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/lib/codemirror.css">
+  <link rel="stylesheet" href="../assets/css/course.css">
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/lib/codemirror.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.21/mode/python/python.js" defer></script>
+  <script src="../assets/js/playground.js" defer></script>
+</head>
+<body>
+<main>
+
+  <p class="eyebrow">Pemrograman Dasar · Python</p>
+  <h1>Percabangan dengan <code>if</code></h1>
+  <p class="lead">Membuat program yang bisa mengambil keputusan: melakukan hal berbeda tergantung pada keadaan.</p>
+
+  <div class="box goals">
+    <strong>Setelah mempelajari halaman ini, kamu dapat:</strong>
+    <ul>
+      <li>menulis kondisi dengan operator perbandingan dan operator logika (<code>and</code>, <code>or</code>, <code>not</code>),</li>
+      <li>menggunakan <code>if</code>, <code>else</code>, dan <code>elif</code> untuk memilih di antara beberapa kemungkinan,</li>
+      <li>menyusun urutan kondisi <code>elif</code> dengan benar dan memeriksa nilai batas dalam soal cerita.</li>
+    </ul>
+  </div>
+
+  <div class="box howto">
+    <strong>Cara memakai halaman ini</strong>
+    <ul>
+      <li>Semua kode bisa <strong>diubah dan dijalankan</strong>. Tekan <em>▶ Jalankan</em> atau <code>Ctrl</code> + <code>Enter</code>. Tombol <em>↺ Reset</em> mengembalikan kode awal.</li>
+      <li>Pada blok <em>Tebak</em>, tulis dulu tebakan outputmu sebelum menjalankan kode.</li>
+      <li>Gunakan <em>Daftar isi</em> untuk berpindah antarbagian. Latihan yang sudah selesai diberi tanda ✓.</li>
+    </ul>
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>1. Program yang bisa memilih</h2>
+  <p>Sejauh ini program kita selalu menjalankan semua baris dari atas ke bawah. Padahal di dunia nyata, banyak keputusan bergantung pada keadaan: <em>kalau hujan, bawa payung</em>; <em>kalau nilainya 70 atau lebih, mahasiswa lulus</em>.</p>
+  <p>Di Python, keputusan seperti itu ditulis dengan <code>if</code>. Isi kotak <em>Input</em> dengan nilai yang berbeda, misalnya <code>85</code> lalu <code>55</code>, dan perhatikan outputnya.</p>
+
+  <div class="py-playground" data-title="Lulus atau tidak?" data-stdin="85">
+<textarea>
+nilai = int(input("Masukkan nilai: "))
+if nilai >= 70:
+    print("Selamat, kamu lulus!")
+else:
+    print("Belum lulus, tetap semangat.")
+print("Terima kasih sudah mengecek nilai.")
+</textarea>
+  </div>
+
+  <p>Hanya <strong>satu</strong> dari dua pesan pertama yang dicetak, tergantung nilai yang dimasukkan. Baris terakhir tidak menjorok, jadi selalu dicetak.</p>
+
+  <!-- ============================================================= -->
+  <h2>2. Operator perbandingan</h2>
+  <p>Kondisi dalam <code>if</code> adalah pertanyaan yang jawabannya hanya <code>True</code> (benar) atau <code>False</code> (salah). Pertanyaan itu biasanya dibuat dengan operator perbandingan.</p>
+
+  <table class="simple">
+    <tr><th>Operator</th><th>Arti</th><th>Contoh</th><th>Hasil</th></tr>
+    <tr><td><code>==</code></td><td>sama dengan</td><td><code>5 == 5</code></td><td><code>True</code></td></tr>
+    <tr><td><code>!=</code></td><td>tidak sama dengan</td><td><code>5 != 3</code></td><td><code>True</code></td></tr>
+    <tr><td><code>&gt;</code></td><td>lebih dari</td><td><code>2 &gt; 7</code></td><td><code>False</code></td></tr>
+    <tr><td><code>&lt;</code></td><td>kurang dari</td><td><code>2 &lt; 7</code></td><td><code>True</code></td></tr>
+    <tr><td><code>&gt;=</code></td><td>lebih dari atau sama dengan</td><td><code>70 &gt;= 70</code></td><td><code>True</code></td></tr>
+    <tr><td><code>&lt;=</code></td><td>kurang dari atau sama dengan</td><td><code>71 &lt;= 70</code></td><td><code>False</code></td></tr>
+  </table>
+
+  <div class="box tip">
+    <strong>Jangan tertukar:</strong> satu tanda sama dengan (<code>=</code>) berarti <em>menyimpan nilai</em> ke variabel. Dua tanda sama dengan (<code>==</code>) berarti <em>membandingkan</em>.
+  </div>
+
+  <div class="py-playground" data-title="Mencoba perbandingan">
+<textarea>
+umur = 19
+print(umur >= 17)
+print(umur == 20)
+print(umur != 20)
+
+# Teks juga bisa dibandingkan. Huruf besar dan kecil dianggap berbeda.
+print("python" == "Python")
+</textarea>
+  </div>
+
+  <div class="py-predict" data-title="True atau False?">
+<textarea>
+stok = 0
+harga = 15000
+print(stok > 0)
+print(harga <= 15000)
+print(stok == 0)
+</textarea>
+    <div class="explain">
+      <p><code>stok &gt; 0</code> salah karena stok bernilai 0. <code>harga &lt;= 15000</code> benar karena 15000 sama dengan 15000, dan <code>&lt;=</code> menerima "sama dengan". <code>stok == 0</code> benar.</p>
+    </div>
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>3. Anatomi <code>if</code> dan <code>else</code></h2>
+
+  <div class="anatomy">
+    <div class="line"><span class="part p1">if</span> <span class="part p2">nilai &gt;= 70</span><span class="part p3">:</span></div>
+    <div class="line"><span class="part p4">    print("Lulus")</span></div>
+    <div class="line"><span class="part p1">else</span><span class="part p3">:</span></div>
+    <div class="line"><span class="part p4">    print("Belum lulus")</span></div>
+    <ul class="legend">
+      <li style="--c:#1d5c8f"><strong><code>if</code> / <code>else</code></strong>: kata kunci. <code>else</code> artinya "jika tidak", dan tidak memiliki kondisi sendiri.</li>
+      <li style="--c:#c2741a"><strong>Kondisi</strong>: pertanyaan yang hasilnya <code>True</code> atau <code>False</code>.</li>
+      <li style="--c:#1f7a4d"><strong>Titik dua <code>:</code></strong> wajib ada di akhir baris <code>if</code> dan <code>else</code>.</li>
+      <li style="--c:#8a3fa0"><strong>Blok</strong>: baris yang menjorok 4 spasi hanya dijalankan jika cabangnya terpilih.</li>
+    </ul>
+  </div>
+
+  <p><code>else</code> boleh tidak ditulis. Tanpa <code>else</code>, program tidak melakukan apa-apa ketika kondisinya salah.</p>
+
+  <div class="py-predict" data-title="Mana yang dicetak?">
+<textarea>
+saldo = 20000
+harga = 25000
+if saldo >= harga:
+    print("Pembayaran berhasil")
+    saldo = saldo - harga
+else:
+    print("Saldo tidak cukup")
+print("Sisa saldo:", saldo)
+</textarea>
+    <div class="explain">
+      <p>20000 tidak lebih dari atau sama dengan 25000, jadi kondisinya <code>False</code> dan cabang <code>else</code> yang dijalankan. Kedua baris di dalam cabang <code>if</code> dilewati, termasuk pengurangan saldo, sehingga saldo tetap 20000.</p>
+    </div>
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>4. Banyak pilihan dengan <code>elif</code></h2>
+  <p>Kalau ada lebih dari dua kemungkinan, gunakan <code>elif</code> (singkatan dari <em>else if</em>). Python memeriksa kondisi <strong>dari atas ke bawah</strong> dan hanya menjalankan cabang <strong>pertama</strong> yang benar. Cabang lain dilewati.</p>
+
+  <div class="py-playground" data-title="Kategori suhu" data-stdin="31">
+<textarea>
+suhu = int(input("Suhu hari ini (°C): "))
+if suhu >= 35:
+    print("Sangat panas, minum yang banyak!")
+elif suhu >= 28:
+    print("Panas")
+elif suhu >= 20:
+    print("Sejuk")
+else:
+    print("Dingin")
+</textarea>
+  </div>
+
+  <p>Karena hanya cabang pertama yang benar yang dijalankan, <strong>urutan kondisi sangat penting</strong>. Coba tebak output program berikut, yang urutannya keliru.</p>
+
+  <div class="py-predict" data-title="Urutan yang keliru">
+<textarea>
+nilai = 92
+if nilai >= 60:
+    print("C")
+elif nilai >= 75:
+    print("B")
+elif nilai >= 85:
+    print("A")
+</textarea>
+    <div class="explain">
+      <p>Hasilnya <code>C</code>, padahal 92 seharusnya mendapat A. Kondisi pertama, <code>92 &gt;= 60</code>, sudah benar, jadi Python langsung mencetak C dan melewati semua <code>elif</code>. Untuk kondisi "lebih dari atau sama dengan", periksa batas yang <strong>paling tinggi dulu</strong>.</p>
+    </div>
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>5. Menggabungkan kondisi: <code>and</code>, <code>or</code>, <code>not</code></h2>
+
+  <table class="simple">
+    <tr><th>Operator</th><th>Benar jika…</th><th>Contoh</th></tr>
+    <tr><td><code>and</code></td><td><strong>kedua</strong> kondisi benar</td><td><code>umur &gt;= 17 and punya_ktp</code></td></tr>
+    <tr><td><code>or</code></td><td><strong>salah satu</strong> (atau keduanya) benar</td><td><code>hari == "Sabtu" or hari == "Minggu"</code></td></tr>
+    <tr><td><code>not</code></td><td>kondisinya salah (membalik hasil)</td><td><code>not sudah_bayar</code></td></tr>
+  </table>
+
+  <div class="py-playground" data-title="Syarat beasiswa" data-stdin="3.6\n85">
+<textarea>
+ipk = float(input("IPK: "))
+kehadiran = int(input("Kehadiran (%): "))
+
+if ipk >= 3.5 and kehadiran >= 80:
+    print("Memenuhi syarat beasiswa")
+else:
+    print("Belum memenuhi syarat beasiswa")
+</textarea>
+  </div>
+
+  <div class="box tip">
+    <strong>Coba sendiri:</strong> ubah input menjadi IPK <code>3.8</code> dan kehadiran <code>70</code>. Lalu ganti <code>and</code> menjadi <code>or</code> dan jalankan lagi. Apa bedanya?
+  </div>
+
+  <div class="py-predict" data-title="Jebakan or">
+<textarea>
+hari = "Selasa"
+if hari == "Sabtu" or "Minggu":
+    print("Libur")
+else:
+    print("Masuk kuliah")
+</textarea>
+    <div class="explain">
+      <p>Hasilnya <code>Libur</code>, padahal hari Selasa. Python membaca kondisi ini sebagai <code>(hari == "Sabtu") or ("Minggu")</code>. Teks yang tidak kosong seperti <code>"Minggu"</code> selalu dianggap benar, sehingga seluruh kondisi selalu benar.</p>
+      <p>Cara yang benar adalah menulis perbandingannya lengkap di kedua sisi: <code>hari == "Sabtu" or hari == "Minggu"</code>.</p>
+    </div>
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>6. Kesalahan yang sering terjadi</h2>
+  <table class="simple">
+    <tr><th>Kesalahan</th><th>Contoh</th><th>Perbaikan</th></tr>
+    <tr><td>Memakai <code>=</code> untuk membandingkan</td><td><code>if nilai = 100:</code></td><td><code>if nilai == 100:</code></td></tr>
+    <tr><td>Operator tertukar urutannya</td><td><code>=&gt;</code> atau <code>=&lt;</code></td><td><code>&gt;=</code> dan <code>&lt;=</code></td></tr>
+    <tr><td>Lupa titik dua</td><td><code>else</code></td><td><code>else:</code></td></tr>
+    <tr><td>Membandingkan teks dengan angka</td><td><code>input()</code> langsung dibandingkan dengan <code>75</code></td><td>ubah dulu dengan <code>int(input())</code></td></tr>
+    <tr><td>Urutan <code>elif</code> keliru</td><td>batas rendah diperiksa lebih dulu</td><td>periksa batas tertinggi dulu</td></tr>
+    <tr><td>Jebakan <code>or</code></td><td><code>x == 1 or 2</code></td><td><code>x == 1 or x == 2</code></td></tr>
+  </table>
+
+  <div class="py-exercise" id="perbaiki-ujian" data-title="Perbaiki kode">
+    <div class="prompt">
+      <p>Mahasiswa boleh mengikuti ujian akhir jika kehadirannya <strong>75% atau lebih</strong>. Program di bawah seharusnya membaca persentase kehadiran dan mencetak <code>Boleh ikut ujian</code> atau <code>Tidak boleh ikut ujian</code>. Ada <strong>empat</strong> kesalahan. Temukan dan perbaiki semuanya.</p>
+    </div>
+<textarea>
+kehadiran = input()
+if kehadiran => 75
+    print("Boleh ikut ujian")
+else:
+print("Tidak boleh ikut ujian")
+</textarea>
+    <script type="application/json">
+      {"require": [{"pattern": "\\bif\\b", "message": "Gunakan percabangan if."}],
+       "tests": [{"input": "80", "output": "Boleh ikut ujian"},
+                 {"input": "60", "output": "Tidak boleh ikut ujian"},
+                 {"input": "75", "output": "Boleh ikut ujian", "hidden": true}]}
+    </script>
+    <details><summary>Petunjuk</summary>
+      <p>Perbaiki satu per satu, lalu jalankan ulang setiap kali. Periksa penulisan operator, titik dua, indentasi di bawah <code>else</code>, dan tipe data hasil <code>input()</code>.</p>
+    </details>
+    <details><summary>Lihat jawaban</summary>
+<pre>kehadiran = int(input())
+if kehadiran &gt;= 75:
+    print("Boleh ikut ujian")
+else:
+    print("Tidak boleh ikut ujian")</pre>
+    </details>
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>7. Latihan soal cerita</h2>
+  <p>Sebelum menulis kode, garis bawahi kata-kata penting dalam cerita: <em>"atau lebih"</em>, <em>"lebih dari"</em>, <em>"dan"</em>, <em>"atau"</em>. Kata-kata ini menentukan operator yang tepat. Pikirkan juga <strong>nilai batas</strong>: apa yang terjadi tepat pada angka batasnya?</p>
+  <div class="box tip">
+    <strong>Tentang pemeriksaan:</strong> tombol <em>✓ Cek Jawaban</em> menjalankan programmu dengan beberapa input, termasuk beberapa uji tersembunyi untuk nilai batas. Teks di dalam <code>input("...")</code> bebas, tetapi <strong>format output harus persis</strong> seperti contoh. Latihan ini tidak dinilai.
+  </div>
+
+  <div class="practice-progress"></div>
+
+  <div class="py-exercise" id="ganjil-genap" data-title="Nomor antrean">
+    <div class="prompt">
+      <p>Sebuah klinik membagi pasien ke dua ruang tunggu berdasarkan nomor antrean: nomor <strong>genap</strong> ke Ruang A, nomor <strong>ganjil</strong> ke Ruang B. Sebagai langkah pertama, buat program yang membaca sebuah bilangan bulat dan mencetak <code>Genap</code> atau <code>Ganjil</code>.</p>
+      <table class="simple">
+        <tr><th>Input</th><th>Output</th></tr>
+        <tr><td><code>4</code></td><td><code>Genap</code></td></tr>
+        <tr><td><code>7</code></td><td><code>Ganjil</code></td></tr>
+      </table>
+    </div>
+<textarea>
+nomor = int(input("Nomor antrean: "))
+
+</textarea>
+    <script type="application/json">
+      {"require": [{"pattern": "\\bif\\b", "message": "Gunakan percabangan if."}],
+       "tests": [{"input": "4", "output": "Genap"},
+                 {"input": "7", "output": "Ganjil"},
+                 {"input": "0", "output": "Genap", "hidden": true},
+                 {"input": "-3", "output": "Ganjil", "hidden": true}]}
+    </script>
+    <details><summary>Petunjuk</summary>
+      <p>Operator <code>%</code> menghasilkan sisa pembagian. Bilangan genap adalah bilangan yang sisa pembagiannya dengan 2 sama dengan 0.</p>
+    </details>
+    <details><summary>Lihat jawaban</summary>
+<pre>nomor = int(input("Nomor antrean: "))
+if nomor % 2 == 0:
+    print("Genap")
+else:
+    print("Ganjil")</pre>
+    </details>
+  </div>
+
+  <div class="py-exercise" id="tarif-parkir" data-title="Tarif parkir">
+    <div class="prompt">
+      <p>Tarif parkir mobil di sebuah mal adalah <strong>Rp5.000 untuk 2 jam pertama</strong>. Untuk setiap jam <strong>setelah</strong> 2 jam pertama, dikenakan tambahan Rp2.000 per jam. Lama parkir selalu berupa bilangan bulat dan paling sedikit 1 jam.</p>
+      <p>Buat program yang membaca lama parkir (dalam jam), lalu mencetak biayanya.</p>
+      <table class="simple">
+        <tr><th>Input</th><th>Output</th><th>Penjelasan</th></tr>
+        <tr><td><code>1</code></td><td><code>Biaya parkir: 5000</code></td><td>masih dalam 2 jam pertama</td></tr>
+        <tr><td><code>5</code></td><td><code>Biaya parkir: 11000</code></td><td>5000 + 3 jam × 2000</td></tr>
+      </table>
+    </div>
+<textarea>
+jam = int(input("Lama parkir (jam): "))
+
+</textarea>
+    <script type="application/json">
+      {"require": [{"pattern": "\\bif\\b", "message": "Gunakan percabangan if."}],
+       "tests": [{"input": "1", "output": "Biaya parkir: 5000"},
+                 {"input": "5", "output": "Biaya parkir: 11000"},
+                 {"input": "2", "output": "Biaya parkir: 5000", "hidden": true},
+                 {"input": "3", "output": "Biaya parkir: 7000", "hidden": true}]}
+    </script>
+    <details><summary>Petunjuk</summary>
+      <p>Ada dua keadaan: lama parkir paling lama 2 jam, atau lebih dari 2 jam. Pada keadaan kedua, jumlah jam tambahan adalah <code>jam - 2</code>. Periksa juga hasilnya untuk tepat 2 jam.</p>
+    </details>
+    <details><summary>Lihat jawaban</summary>
+<pre>jam = int(input("Lama parkir (jam): "))
+if jam &lt;= 2:
+    biaya = 5000
+else:
+    biaya = 5000 + (jam - 2) * 2000
+print("Biaya parkir:", biaya)</pre>
+    </details>
+  </div>
+
+  <div class="py-exercise" id="nilai-huruf" data-title="Nilai huruf">
+    <div class="prompt">
+      <p>Program studi mengubah nilai angka menjadi nilai huruf dengan aturan berikut:</p>
+      <table class="simple">
+        <tr><th>Nilai angka</th><th>Nilai huruf</th></tr>
+        <tr><td>85 atau lebih</td><td>A</td></tr>
+        <tr><td>70 sampai 84</td><td>B</td></tr>
+        <tr><td>60 sampai 69</td><td>C</td></tr>
+        <tr><td>50 sampai 59</td><td>D</td></tr>
+        <tr><td>di bawah 50</td><td>E</td></tr>
+      </table>
+      <p>Buat program yang membaca nilai angka (bilangan bulat 0–100), lalu mencetak nilai hurufnya. Contoh: input <code>72</code> menghasilkan <code>Nilai huruf: B</code>.</p>
+    </div>
+<textarea>
+nilai = int(input("Nilai angka: "))
+
+</textarea>
+    <script type="application/json">
+      {"require": [{"pattern": "\\belif\\b", "message": "Gunakan if, elif, dan else."}],
+       "tests": [{"input": "90", "output": "Nilai huruf: A"},
+                 {"input": "72", "output": "Nilai huruf: B"},
+                 {"input": "59", "output": "Nilai huruf: D"},
+                 {"input": "85", "output": "Nilai huruf: A", "hidden": true},
+                 {"input": "49", "output": "Nilai huruf: E", "hidden": true},
+                 {"input": "60", "output": "Nilai huruf: C", "hidden": true}]}
+    </script>
+    <details><summary>Petunjuk</summary>
+      <p>Ingat contoh "Urutan yang keliru" di bagian 4. Mulailah dari batas tertinggi (85), lalu turun. Karena <code>elif</code> hanya diperiksa jika kondisi sebelumnya salah, kamu tidak perlu menulis batas atasnya, misalnya <code>nilai &lt;= 84</code>.</p>
+    </details>
+    <details><summary>Lihat jawaban</summary>
+<pre>nilai = int(input("Nilai angka: "))
+if nilai &gt;= 85:
+    huruf = "A"
+elif nilai &gt;= 70:
+    huruf = "B"
+elif nilai &gt;= 60:
+    huruf = "C"
+elif nilai &gt;= 50:
+    huruf = "D"
+else:
+    huruf = "E"
+print("Nilai huruf:", huruf)</pre>
+    </details>
+  </div>
+
+  <div class="py-exercise" id="diskon-kafe" data-title="Diskon kafe">
+    <div class="prompt">
+      <p>Kafe "Kopi Kampus" memberi diskon dengan aturan berikut:</p>
+      <ul>
+        <li>Pelanggan yang <strong>member dan</strong> belanjanya <strong>Rp100.000 atau lebih</strong> mendapat diskon <strong>15%</strong>.</li>
+        <li>Pelanggan yang <strong>hanya memenuhi salah satu</strong> syarat itu (member, <em>atau</em> belanja Rp100.000 atau lebih) mendapat diskon <strong>10%</strong>.</li>
+        <li>Selain itu, tidak ada diskon.</li>
+      </ul>
+      <p>Program membaca dua baris input: total belanja (bilangan bulat), lalu status member (<code>ya</code> atau <code>tidak</code>, selalu huruf kecil). Cetak total yang harus dibayar sebagai <strong>bilangan bulat</strong>.</p>
+      <table class="simple">
+        <tr><th>Input</th><th>Output</th></tr>
+        <tr><td><code>120000</code><br><code>tidak</code></td><td><code>Total bayar: 108000</code></td></tr>
+        <tr><td><code>200000</code><br><code>ya</code></td><td><code>Total bayar: 170000</code></td></tr>
+      </table>
+    </div>
+<textarea>
+total = int(input("Total belanja: "))
+member = input("Member? (ya/tidak): ")
+
+</textarea>
+    <script type="application/json">
+      {"require": [{"pattern": "\\bif\\b", "message": "Gunakan percabangan if."}],
+       "tests": [{"input": "120000\ntidak", "output": "Total bayar: 108000"},
+                 {"input": "50000\nya", "output": "Total bayar: 45000"},
+                 {"input": "200000\nya", "output": "Total bayar: 170000"},
+                 {"input": "80000\ntidak", "output": "Total bayar: 80000"},
+                 {"input": "100000\ntidak", "output": "Total bayar: 90000", "hidden": true}]}
+    </script>
+    <details><summary>Petunjuk</summary>
+      <p>Tentukan dulu besar diskonnya (15, 10, atau 0) dengan <code>if</code>/<code>elif</code>/<code>else</code>. Kasus 15% harus diperiksa <strong>lebih dulu</strong>, karena pelanggan yang memenuhi kedua syarat juga memenuhi "salah satu syarat". Agar hasilnya bilangan bulat, hitung dengan <code>total * (100 - diskon) // 100</code>.</p>
+    </details>
+    <details><summary>Lihat jawaban</summary>
+<pre>total = int(input("Total belanja: "))
+member = input("Member? (ya/tidak): ")
+
+if member == "ya" and total &gt;= 100000:
+    diskon = 15
+elif member == "ya" or total &gt;= 100000:
+    diskon = 10
+else:
+    diskon = 0
+
+bayar = total * (100 - diskon) // 100
+print("Total bayar:", bayar)</pre>
+    </details>
+  </div>
+
+  <!-- ============================================================= -->
+  <h2>Ringkasan</h2>
+  <ul>
+    <li>Kondisi menghasilkan <code>True</code> atau <code>False</code>. Gunakan <code>==</code> untuk membandingkan, bukan <code>=</code>.</li>
+    <li><code>if</code> menjalankan bloknya hanya jika kondisinya benar. <code>else</code> menangani semua keadaan lainnya.</li>
+    <li><code>elif</code> diperiksa dari atas ke bawah, dan hanya cabang pertama yang benar yang dijalankan. Urutkan kondisi dengan hati-hati.</li>
+    <li><code>and</code> butuh kedua kondisi benar, <code>or</code> cukup salah satu, dan <code>not</code> membalik hasilnya. Tulis perbandingan lengkap di kedua sisi <code>or</code>.</li>
+    <li>Selalu uji programmu pada nilai batas, misalnya tepat 70, tepat 2 jam, atau tepat Rp100.000.</li>
+  </ul>
+  <p>Topik berikutnya: <a href="../perulangan-for/">Perulangan dengan for</a>.</p>
+
+  <footer class="page-foot">
+    Pemrograman Dasar · Materi belajar mandiri, tidak dinilai. Kode dijalankan di browsermu dengan Pyodide.
+  </footer>
+</main>
+</body>
+</html>
