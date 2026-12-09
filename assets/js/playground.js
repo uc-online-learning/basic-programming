@@ -590,8 +590,11 @@
       items.push({ h, a });
     });
 
+    const hideBtn = el("button", { type: "button", class: "toc-hide", title: "Sembunyikan daftar isi", "aria-label": "Sembunyikan daftar isi" }, [
+      document.createTextNode("«"),
+    ]);
     const nav = el("nav", { class: "toc", id: "toc", "aria-label": "Daftar isi" }, [
-      el("div", { class: "toc-label", text: "Daftar isi" }),
+      el("div", { class: "toc-top" }, [el("div", { class: "toc-label", text: "Daftar isi" }), hideBtn]),
       el("a", { class: "toc-title", href: "#", text: h1 ? h1.textContent.trim() : document.title }),
       list,
     ]);
@@ -600,13 +603,24 @@
     ]);
     const backdrop = el("div", { class: "toc-backdrop" });
 
+    // Wide screens: the navigator is docked and can be collapsed (remembered).
+    // Narrow screens: the navigator is a drawer that opens over the page.
+    const wideQuery = window.matchMedia("(min-width: 1100px)");
+    const COLLAPSE_KEY = "pyplay:toc-collapsed";
     const setOpen = (open) => {
       document.body.classList.toggle("toc-open", open);
       toggle.setAttribute("aria-expanded", String(open));
     };
-    toggle.addEventListener("click", () => setOpen(!document.body.classList.contains("toc-open")));
+    const setCollapsed = (collapsed) => {
+      document.body.classList.toggle("toc-collapsed", collapsed);
+      try { localStorage.setItem(COLLAPSE_KEY, collapsed ? "1" : "0"); } catch (e) { /* ignore */ }
+    };
+    try { if (localStorage.getItem(COLLAPSE_KEY) === "1") document.body.classList.add("toc-collapsed"); } catch (e) { /* ignore */ }
+
+    toggle.addEventListener("click", () => (wideQuery.matches ? setCollapsed(false) : setOpen(true)));
+    hideBtn.addEventListener("click", () => (wideQuery.matches ? setCollapsed(true) : setOpen(false)));
     backdrop.addEventListener("click", () => setOpen(false));
-    nav.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
+    nav.addEventListener("click", (e) => { if (e.target.closest("a") && !wideQuery.matches) setOpen(false); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
 
     document.body.classList.add("has-toc");
