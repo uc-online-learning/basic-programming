@@ -206,10 +206,12 @@ h2, .pg { scroll-margin-top: 16px; }
 /* Show operators exactly as typed (>=, <=, !=, ==, ->).
    Some code fonts, such as Cascadia Code on Windows, merge them into a
    single symbol (≥, ≠). Students must see the real characters they type. */
+/* !important because some rules above use the `font:` shorthand, which
+   resets ligatures back to normal (this is what affected the answer keys). */
 code, pre, kbd, samp, textarea,
 .CodeMirror, .CodeMirror pre, .pg-editor .CodeMirror pre.CodeMirror-line, .pg-editor .CodeMirror pre.CodeMirror-line-like,
-.anatomy, .pg-out-text, .pg-plain,
+.anatomy, .anatomy *, .pg-out-text, .pg-out-text *, .pg-plain, .pg details pre,
 .pg-stdin-text, .pg-guess, .res-grid pre, .err-block {
-  font-variant-ligatures: none;
-  font-feature-settings: "liga" 0, "calt" 0, "clig" 0, "dlig" 0;
+  font-variant-ligatures: none !important;
+  font-feature-settings: "liga" 0, "calt" 0, "clig" 0, "dlig" 0 !important;
 }
