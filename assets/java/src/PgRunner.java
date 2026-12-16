@@ -9,7 +9,7 @@ import java.security.Permission;
 /**
  * Runs one student program for the course pages (see java-runner.js).
  *
- * Usage: PgRunner <classDir> <className> <inputFile> <resultDir> <timeoutMs> [echo]
+ * Usage: PgRunner <classDir> <className> <inputFile> <resultDir> <timeoutMs> [echo|noecho|interactive] [stopFile]
  *        PgRunner --mkdir <classDir>   (prepare the folder before compiling)
  *
  * - Loads the compiled class with a fresh class loader, so every run uses
@@ -20,8 +20,12 @@ import java.security.Permission;
  * - Turns System.exit() in student code into a normal end of the program.
  *
  * Writes resultDir/out.txt, resultDir/err.txt and resultDir/status.txt.
- * status.txt is "ok", "timeout", "outputlimit" or
- * "exception|<class name>|<message>".
+ * status.txt is "ok", "exit|<code>", "timeout", "stopped", "outputlimit"
+ * or "exception|<class name>|<message>".
+ *
+ * In interactive mode, output goes live to the browser console (System.out
+ * as it was when PgRunner started) and input is read from it, so the
+ * student types into the terminal as in an IDE.
  */
 public class PgRunner {
 
@@ -32,7 +36,8 @@ public class PgRunner {
     }
 
     static class ExitRequested extends SecurityException {
-        ExitRequested() { super("exit"); }
+        final int code;
+        ExitRequested(int code) { super("exit"); this.code = code; }
     }
 
     /** Byte buffer that refuses to grow past the limit. */
@@ -67,7 +72,9 @@ public class PgRunner {
         final File inputFile = new File(args[2]);
         final File resultDir = new File(args[3]);
         final long timeoutMs = Long.parseLong(args[4]);
-        final boolean echo = args.length > 5 && args[5].equals("echo");
+        final String mode = args.length > 5 ? args[5] : "noecho";
+        final boolean echo = mode.equals("echo");
+        final boolean interactive = mode.equals("interactive");
         resultDir.mkdirs();
         cleanOldRuns(classDir);
 
@@ -78,10 +85,20 @@ public class PgRunner {
         final InputStream oldIn = System.in;
         final String[] status = { "ok" };
 
-        byte[] inputBytes = inputFile.exists() ? readAll(inputFile) : new byte[0];
-        System.setIn(new LineInput(inputBytes, echo ? out : null));
-        System.setOut(new PrintStream(out, true, "UTF-8"));
-        System.setErr(new PrintStream(err, true, "UTF-8"));
+        if (interactive) {
+            // Live terminal: output goes straight to the browser console as it is
+            // printed (errors in red), and input is typed by the student.
+            PgGuard.stopFile = args.length > 6 ? args[6] : null;
+            ConsoleOut.total = 0;
+            System.setOut(new PrintStream(new ConsoleOut(oldOut, null), true, "UTF-8"));
+            System.setErr(new PrintStream(new ConsoleOut(oldOut, "\u001b[31m"), true, "UTF-8"));
+            System.setIn(new TimedInput(oldIn));
+        } else {
+            byte[] inputBytes = inputFile.exists() ? readAll(inputFile) : new byte[0];
+            System.setIn(new LineInput(inputBytes, echo ? out : null));
+            System.setOut(new PrintStream(out, true, "UTF-8"));
+            System.setErr(new PrintStream(err, true, "UTF-8"));
+        }
 
         // Block System.exit() from student code (it would stop the whole JVM).
         SecurityManager oldSm = null;
@@ -90,7 +107,7 @@ public class PgRunner {
             oldSm = System.getSecurityManager();
             System.setSecurityManager(new SecurityManager() {
                 @Override public void checkExit(int status) {
-                    if (Thread.currentThread().getName().equals("main-student")) throw new ExitRequested();
+                    if (Thread.currentThread().getName().equals("main-student")) throw new ExitRequested(status);
                 }
                 @Override public void checkPermission(Permission perm) { }
                 @Override public void checkPermission(Permission perm, Object context) { }
@@ -133,13 +150,18 @@ public class PgRunner {
         student.setDaemon(true);
         PgGuard.start(timeoutMs);
         student.start();
-        student.join(timeoutMs + 1000);
-        PgGuard.stop();
-
-        if (student.isAlive()) {
-            status[0] = "timeout";
-            try { student.stop(); } catch (Throwable ignored) { }
+        // Wait for the program. Time spent waiting for typed input does not count.
+        while (student.isAlive()) {
+            student.join(100);
+            if (!student.isAlive()) break;
+            if (PgGuard.waitStart == 0 && System.currentTimeMillis() > PgGuard.deadline + 1000) {
+                status[0] = "timeout";
+                try { student.stop(); } catch (Throwable ignored) { }
+                break;
+            }
         }
+        PgGuard.stop();
+        try { System.out.flush(); System.err.flush(); } catch (Throwable ignored) { }
 
         System.setOut(oldOut);
         System.setErr(oldErr);
@@ -172,7 +194,7 @@ public class PgRunner {
         @Override public int read() {
             if (pos >= data.length) return -1;
             byte b = data[pos++];
-            if (echoTo != null) { try { echoTo.write(b); } catch (Throwable ignored) { } }
+            if (echoTo != null) { try { echoGreen(new byte[] { b }, 0, 1); } catch (Throwable ignored) { } }
             return b & 0xff;
         }
 
@@ -185,8 +207,85 @@ public class PgRunner {
             }
             int n = end - pos;
             System.arraycopy(data, pos, b, off, n);
-            if (echoTo != null) { try { echoTo.write(data, pos, n); } catch (Throwable ignored) { } }
+            if (echoTo != null) { try { echoGreen(data, pos, n); } catch (Throwable ignored) { } }
             pos = end;
+            return n;
+        }
+
+        @Override public int available() { return 0; }
+
+        /** Typed input is shown in green, as in an IDE console. */
+        private void echoGreen(byte[] b, int off, int len) throws IOException {
+            echoTo.write(GREEN, 0, GREEN.length);
+            echoTo.write(b, off, len);
+            echoTo.write(RESET, 0, RESET.length);
+        }
+    }
+
+    static final byte[] GREEN = "\u001b[32m".getBytes();
+    static final byte[] RESET = "\u001b[0m".getBytes();
+
+    /** Live output to the browser console, optionally coloured, with the size limit. */
+    static class ConsoleOut extends OutputStream {
+        static int total = 0;
+        private final OutputStream target;
+        private final byte[] before;
+
+        ConsoleOut(OutputStream target, String color) {
+            this.target = target;
+            this.before = color == null ? null : color.getBytes();
+        }
+
+        @Override public void write(int b) throws IOException {
+            write(new byte[] { (byte) b }, 0, 1);
+        }
+
+        @Override public void write(byte[] b, int off, int len) throws IOException {
+            synchronized (ConsoleOut.class) {
+                if (total + len > OUTPUT_LIMIT) {
+                    int room = Math.max(0, OUTPUT_LIMIT - total);
+                    emit(b, off, room);
+                    total = OUTPUT_LIMIT;
+                    throw new OutputLimitError();
+                }
+                total += len;
+                emit(b, off, len);
+            }
+        }
+
+        private void emit(byte[] b, int off, int len) throws IOException {
+            if (len <= 0) return;
+            if (before != null) target.write(before);
+            target.write(b, off, len);
+            if (before != null) target.write(RESET);
+            target.flush();
+        }
+
+        @Override public void flush() throws IOException { target.flush(); }
+    }
+
+    /** Typed input from the browser console. Waiting time does not count toward the time limit. */
+    static class TimedInput extends InputStream {
+        private final InputStream in;
+
+        TimedInput(InputStream in) { this.in = in; }
+
+        @Override public int read() throws IOException {
+            byte[] one = new byte[1];
+            int n = read(one, 0, 1);
+            return n <= 0 ? -1 : one[0] & 0xff;
+        }
+
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            if (PgGuard.stopRequested()) throw new PgGuard.PgStop();
+            int n;
+            PgGuard.beginWait();
+            try {
+                n = in.read(b, off, len);
+            } finally {
+                PgGuard.endWait();
+            }
+            if (PgGuard.stopRequested()) throw new PgGuard.PgStop();
             return n;
         }
 
@@ -206,7 +305,9 @@ public class PgRunner {
 
     static void report(Throwable t, String[] status, LimitedBuffer out, LimitedBuffer err) {
         if (t instanceof OutputLimitError || out.full || err.full) { status[0] = "outputlimit"; return; }
-        if (t instanceof ExitRequested || t instanceof PgGuard.PgExit) { status[0] = "ok"; return; }
+        if (t instanceof ExitRequested) { status[0] = "exit|" + ((ExitRequested) t).code; return; }
+        if (t instanceof PgGuard.PgExit) { status[0] = "exit|" + ((PgGuard.PgExit) t).status; return; }
+        if (t instanceof PgGuard.PgStop) { status[0] = "stopped"; return; }
         if (t instanceof ThreadDeath || t instanceof PgGuard.PgTimeout) { status[0] = "timeout"; return; }
         String name = t.getClass().getName();
         String msg = t.getMessage() == null ? "" : t.getMessage();
@@ -215,16 +316,14 @@ public class PgRunner {
         sb.append("Exception in thread \"main\" ").append(t.toString()).append('\n');
         for (StackTraceElement e : t.getStackTrace()) {
             String c = e.getClassName();
-            if (c.startsWith("PgRunner") || c.startsWith("sun.") || c.startsWith("jdk.internal.")
-                    || c.startsWith("java.lang.reflect.") || c.startsWith("java.lang.Thread")) continue;
-            if (c.startsWith("java.") || c.startsWith("javax.")) {
-                // Library frames: keep only the ones directly above student code.
-                continue;
-            }
+            if (c.startsWith("PgRunner") || c.startsWith("PgGuard") || c.startsWith("sun.") || c.startsWith("jdk.internal.")
+                    || c.startsWith("java.") || c.startsWith("javax.")) continue;
             sb.append("\tat ").append(e.toString()).append('\n');
         }
         try {
-            err.write(sb.toString().getBytes("UTF-8"));
+            // System.err is the error buffer (checks) or the red live console (interactive).
+            System.err.print(sb.toString());
+            System.err.flush();
         } catch (Throwable ignored) { }
     }
 

@@ -232,6 +232,7 @@
       return "Program dihentikan karena berjalan lebih dari " + RUN_TIMEOUT_MS / 1000 +
         " detik. Kemungkinan ada perulangan yang tidak pernah berhenti (infinite loop). Periksa kondisi perulanganmu.";
     if (type === "OutputLimit") return "Output terlalu panjang, jadi program dihentikan. Kemungkinan ada perulangan yang mencetak tanpa henti.";
+    if (type === "Stopped") return "";
     if (type === "LoadError") return "Java gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.";
     if (type === "Broken") return "Java berhenti merespons. Muat ulang halaman, lalu jalankan lagi.";
     if (type === "CompileError") {
@@ -282,6 +283,16 @@
       this.timing = {};
       this.lastTiming = {};
       this.broken = false;
+      // Live terminal (typing input while the program runs), when the CheerpJ
+      // console can be connected. Otherwise input comes from the Input box.
+      this.interactive = false;
+      this._capture = null;
+      this._sink = null;
+      this._active = false;
+      this._pendingRead = null;
+      this._queued = new Uint8Array(0);
+      this._eof = false;
+      this._onInputRequest = null;
       this.ready = this._init();
     }
 
@@ -298,7 +309,13 @@
           document.body.append(c);
         }
         this.consoleEl = c;
-        await window.cheerpjInit({ status: "none", version: JAVA_VERSION });
+        await window.cheerpjInit({
+          status: "none",
+          version: JAVA_VERSION,
+          // PgGuard.jsStop(): lets a running program see the Stop button.
+          natives: { Java_PgGuard_jsStop: async () => (this._stopFlag ? 1 : 0) },
+        });
+        this._connectConsole();
         this.timing.init = performance.now() - t0;
 
         this.setStatus("loading", "Menyiapkan compiler Java…");
@@ -308,6 +325,7 @@
         if (warm.stdout !== "ok") throw new Error("Uji awal gagal: " + (warm.stderr || warm.error));
 
         this.setStatus("ready", "Java " + JAVA_VERSION + " siap");
+        document.dispatchEvent(new CustomEvent("pyplay:runner-ready"));
         return true;
       } catch (e) {
         console.error("Java failed to load:", e);
@@ -317,8 +335,118 @@
       }
     }
 
+    /* ---------------- Console connection (live terminal) ---------------- */
+
+    // CheerpJ sends all console reads and writes through the global ConInodeOps.
+    // Taking it over lets output appear as it is printed, and lets the program
+    // wait for the student to type, as in an IDE.
+    _connectConsole() {
+      const ops = window.ConInodeOps;
+      if (!ops || typeof ops !== "object" || window.PYPLAY_NO_INTERACTIVE) return;
+      try {
+        const decoder = new TextDecoder();
+        ops.writeAsync = (fileData, offset, buf, off, len, cb) => {
+          try {
+            this._console(decoder.decode(new Uint8Array(buf.buffer, buf.byteOffset + off, len), { stream: true }));
+          } catch (e) {
+            console.warn(e);
+          }
+          cb(len);
+        };
+        ops.readAsync = (fileData, offset, buf, off, len, flags, cb) => {
+          this._pendingRead = { target: new Uint8Array(buf.buffer, buf.byteOffset + off, len), cb };
+          this._serveRead();
+        };
+        this.interactive = true;
+      } catch (e) {
+        console.warn("Live terminal not available:", e);
+      }
+    }
+
+    _console(text) {
+      if (this._capture !== null) this._capture += text;
+      else if (this._sink) this._sink(text);
+    }
+
+    _beginCapture() {
+      if (this.interactive) this._capture = "";
+      else this.consoleEl.textContent = "";
+    }
+
+    _endCapture() {
+      if (this.interactive) {
+        const text = this._capture || "";
+        this._capture = null;
+        return text;
+      }
+      return this.consoleEl.textContent || "";
+    }
+
+    _serveRead() {
+      const read = this._pendingRead;
+      if (!read) return;
+      if (!this._active) {
+        // Nobody is typing: end of input.
+        this._pendingRead = null;
+        read.cb(0);
+        return;
+      }
+      if (this._queued.length) {
+        const n = Math.min(read.target.length, this._queued.length);
+        read.target.set(this._queued.subarray(0, n));
+        this._queued = this._queued.subarray(n);
+        this._pendingRead = null;
+        read.cb(n);
+        return;
+      }
+      if (this._stopFlag && !this._stopWoke) {
+        // Stop pressed while waiting: hand over one Enter so the read returns
+        // and the program notices the stop right away.
+        this._stopWoke = true;
+        read.target[0] = 10;
+        this._pendingRead = null;
+        read.cb(1);
+        return;
+      }
+      if (this._eof) {
+        this._pendingRead = null;
+        read.cb(0);
+        return;
+      }
+      if (this._onInputRequest) this._onInputRequest();
+    }
+
+    /** Text typed in the terminal (include the "\n"). */
+    sendInput(text) {
+      const bytes = new TextEncoder().encode(text);
+      const next = new Uint8Array(this._queued.length + bytes.length);
+      next.set(this._queued);
+      next.set(bytes, this._queued.length);
+      this._queued = next;
+      this._serveRead();
+    }
+
+    /** Stop button. */
+    stop() {
+      if (!this._active) {
+        // Stop pressed while the code is still compiling: do not run it.
+        if (this._busy) this._stopPending = true;
+        return;
+      }
+      this._stopFlag = true;
+      window.cheerpOSAddStringFile("/str/pg-stop", "1");
+      this._eof = true;
+      this._serveRead();
+    }
+
+    get running() {
+      return this._active;
+    }
+
+    /* ---------------- Public API used by playground.js ---------------- */
+
     usesInput(code) {
-      return /\bScanner\b|System\.in\b|BufferedReader/.test(stripComments(code));
+      return /\bScanner\b|System\.in\b|BufferedReader|IO\.readln/.test(stripComments(code));
     }
 
     stripComments(code) {
@@ -330,6 +458,8 @@
     }
 
     run(code, stdin, opts) {
+      // A new run ends a program that is still waiting for input.
+      if (this._active) this.stop();
       const job = this.queue.then(async () => {
         const ok = await this.ready;
         if (!ok) return { stdout: "", stderr: this.loadError || "", error: "LoadError|" };
@@ -348,6 +478,13 @@
       }
     }
 
+    _broken(result, timing, opts) {
+      this.broken = true;
+      this.setStatus("error", "Java berhenti merespons, muat ulang halaman");
+      result.error = "Broken|";
+      return this._finish(result, timing, opts);
+    }
+
     async _run(code, stdin, opts) {
       const prep = prepare(code);
       const id = ++this.seq;
@@ -356,44 +493,52 @@
       // Runs are queued one at a time, so overwriting them is safe.
       const strDir = "/str/";
       const outDir = "/files/pg/" + runName + "/";
-      const result = { stdout: "", stderr: "", error: null };
+      const result = { stdout: "", stderr: "", error: null, exitCode: null, live: false, className: prep.className };
       const timing = {};
+      const live = !!opts.interactive && this.interactive;
+      this._busy = true;
+      this._stopPending = false;
+      try {
+        return await this._compileAndRun(prep, stdin, opts, result, timing, live, outDir, strDir);
+      } finally {
+        this._busy = false;
+        this._stopPending = false;
+      }
+    }
+
+    async _compileAndRun(prep, stdin, opts, result, timing, live, outDir, strDir) {
+      if (opts.onStart) opts.onStart({ className: prep.className, live });
 
       const guarded = instrument(prep.source);
       window.cheerpOSAddStringFile(strDir + prep.className + ".java", guarded);
       window.cheerpOSAddStringFile(strDir + "pg-input.txt", (stdin || "").replace(/\r\n?/g, "\n") + ((stdin || "").endsWith("\n") || !stdin ? "" : "\n"));
 
       // 1. Prepare the output folder (javac from JDK 8 does not create it), then compile.
+      this._beginCapture();
       const prepRc = await withTimeout(window.cheerpjRunMain("PgRunner", RUNNER_JAR, "--mkdir", outDir), HARD_TIMEOUT_MS);
-      if (prepRc === "__hard_timeout__") {
-        this.broken = true;
-        this.setStatus("error", "Java berhenti merespons, muat ulang halaman");
-        result.error = "Broken|";
-        return this._finish(result, timing, opts);
-      }
+      this._endCapture();
+      if (prepRc === "__hard_timeout__") return this._broken(result, timing, opts);
+
       const javac = () => withTimeout(
         window.cheerpjRunMain("com.sun.tools.javac.Main", JAVAC_CLASSPATH, strDir + prep.className + ".java",
           "-d", outDir, "-cp", RUNNER_JAR, "-encoding", "UTF-8", "-nowarn"),
         HARD_TIMEOUT_MS
       );
-      this.consoleEl.textContent = "";
       const t0 = performance.now();
+      this._beginCapture();
       let rc = await javac();
+      let compileOutput = this._endCapture();
       if (rc !== 0 && rc !== "__hard_timeout__" && guarded !== prep.source) {
         // Compile the student's own code again, so error messages show their code as written.
         window.cheerpOSAddStringFile(strDir + prep.className + ".java", prep.source);
-        this.consoleEl.textContent = "";
+        this._beginCapture();
         rc = await javac();
+        compileOutput = this._endCapture();
         if (rc === 0) console.warn("Loop guard caused a compile error; running without it.");
       }
       timing.compile = performance.now() - t0;
-      if (rc === "__hard_timeout__") {
-        this.broken = true;
-        this.setStatus("error", "Java berhenti merespons, muat ulang halaman");
-        result.error = "Broken|";
-        return this._finish(result, timing, opts);
-      }
-      const compileText = fixMessages(this.consoleEl.textContent || "", prep);
+      if (rc === "__hard_timeout__") return this._broken(result, timing, opts);
+      const compileText = fixMessages(compileOutput, prep);
       if (rc !== 0) {
         const first = (compileText.match(/error: ([^\n]*)/) || [, "compile error"])[1];
         result.stderr = compileText;
@@ -401,31 +546,66 @@
         return this._finish(result, timing, opts);
       }
 
-      // 2. Run
-      const t1 = performance.now();
-      const rc2 = await withTimeout(
-        window.cheerpjRunMain("PgRunner", RUNNER_JAR, outDir, prep.className, strDir + "pg-input.txt", outDir + "result/", String(RUN_TIMEOUT_MS),
-          opts.echo ? "echo" : "noecho"),
-        HARD_TIMEOUT_MS
-      );
-      timing.run = performance.now() - t1;
-      if (rc2 === "__hard_timeout__") {
-        this.broken = true;
-        this.setStatus("error", "Java berhenti merespons, muat ulang halaman");
-        result.error = "Broken|";
+      // 2. Run (skipped when Stop was pressed during compiling)
+      if (this._stopPending) {
+        result.error = "Stopped|";
+        result.exitCode = 130;
         return this._finish(result, timing, opts);
       }
+      const t1 = performance.now();
+      let rc2;
+      if (live) {
+        window.cheerpOSAddStringFile("/str/pg-stop", "0");
+        this._stopFlag = false;
+        this._stopWoke = false;
+        this._queued = new Uint8Array(0);
+        this._eof = false;
+        let shown = "";
+        this._sink = (text) => {
+          shown += text;
+          if (opts.onOutput) opts.onOutput("live", text);
+        };
+        this._onInputRequest = () => opts.onInputRequest && opts.onInputRequest();
+        this._active = true;
+        if (opts.onRunStart) opts.onRunStart();
+        try {
+          rc2 = await window.cheerpjRunMain("PgRunner", RUNNER_JAR, outDir, prep.className, strDir + "pg-input.txt",
+            outDir + "result/", String(RUN_TIMEOUT_MS), "interactive", "/str/pg-stop");
+        } finally {
+          this._active = false;
+          this._sink = null;
+          this._onInputRequest = null;
+          if (this._pendingRead) this._serveRead(); // ends a read left waiting
+        }
+        result.live = true;
+        result.stdout = shown.replace(/\x1b\[\d+m/g, "");
+      } else {
+        rc2 = await withTimeout(
+          window.cheerpjRunMain("PgRunner", RUNNER_JAR, outDir, prep.className, strDir + "pg-input.txt", outDir + "result/",
+            String(RUN_TIMEOUT_MS), opts.echo ? "echo" : "noecho"),
+          HARD_TIMEOUT_MS
+        );
+      }
+      timing.run = performance.now() - t1;
+      if (rc2 === "__hard_timeout__") return this._broken(result, timing, opts);
 
-      result.stdout = await this._readText(outDir + "result/out.txt");
-      result.stderr = fixMessages(await this._readText(outDir + "result/err.txt"), prep);
+      if (!live) {
+        result.stdout = await this._readText(outDir + "result/out.txt");
+        result.stderr = fixMessages(await this._readText(outDir + "result/err.txt"), prep);
+      }
       const status = (await this._readText(outDir + "result/status.txt")).trim();
-      if (status === "timeout") result.error = "Timeout|";
-      else if (status === "outputlimit") result.error = "OutputLimit|";
+      result.exitCode = 0;
+      if (status === "timeout") { result.error = "Timeout|"; result.exitCode = 130; }
+      else if (status === "stopped") { result.error = "Stopped|"; result.exitCode = 130; }
+      else if (status === "outputlimit") { result.error = "OutputLimit|"; result.exitCode = 1; }
+      else if (status.startsWith("exit|")) result.exitCode = Number(status.split("|")[1]) || 0;
       else if (status.startsWith("exception|")) {
         const [, cls, ...msg] = status.split("|");
         result.error = cls.split(".").pop() + "|" + msg.join("|");
+        result.exitCode = 1;
       } else if (status !== "ok") {
         result.error = "Broken|";
+        result.exitCode = null;
         result.stderr = result.stderr || "Program tidak memberikan hasil (" + (rc2 === 0 ? "tanpa status" : "kode " + rc2) + ").";
       }
       return this._finish(result, timing, opts);
@@ -433,9 +613,11 @@
 
     _finish(result, timing, opts) {
       this.lastTiming = timing;
-      if (opts.onOutput) {
+      if (opts.onOutput && !result.live) {
         if (result.stdout) opts.onOutput("stdout", result.stdout);
         if (result.stderr) opts.onOutput("stderr", result.stderr);
+      } else if (opts.onOutput && result.live && result.stderr) {
+        opts.onOutput("stderr", result.stderr);
       }
       return result;
     }

@@ -102,6 +102,47 @@
       detail: true,
     },
     {
+      name: "Terminal interaktif: mengetik input saat program berjalan",
+      interactive: true,
+      code: 'Scanner in = new Scanner(System.in);\nSystem.out.print("A: ");\nint a = in.nextInt();\nSystem.out.print("B: ");\nint b = in.nextInt();\nSystem.out.println("Jumlah: " + (a + b));',
+      typed: ["4", "5"],
+      check: (r) => !r.error && r.stdout.includes("A: ") && r.stdout.includes("Jumlah: 9"),
+      detail: true,
+    },
+    {
+      name: "Terminal interaktif: menunggu input 6 detik tidak dihitung batas waktu",
+      interactive: true,
+      code: 'Scanner in = new Scanner(System.in);\nSystem.out.print("Nama: ");\nString n = in.next();\nSystem.out.println("Halo " + n);',
+      typed: ["Rina"],
+      typeDelay: 6000,
+      check: (r) => !r.error && r.stdout.includes("Halo Rina"),
+      detail: true,
+    },
+    {
+      name: "Terminal interaktif: tombol Stop saat menunggu input",
+      interactive: true,
+      code: 'Scanner in = new Scanner(System.in);\nSystem.out.print("Angka: ");\nint x = in.nextInt();\nSystem.out.println(x);',
+      stopAfter: 800,
+      check: (r) => r.error && r.error.startsWith("Stopped"),
+      detail: true,
+    },
+    {
+      name: "Terminal interaktif: tombol Stop saat infinite loop",
+      interactive: true,
+      code: 'long i = 0;\nwhile (true) {\n    i++;\n}',
+      stopAfter: 1500,
+      check: (r) => r.error && r.error.startsWith("Stopped"),
+      detail: true,
+    },
+    {
+      name: "Terminal interaktif: tombol Stop saat kode masih dikompilasi",
+      interactive: true,
+      code: 'System.out.println("tidak boleh tampil");',
+      stopEarly: 100,
+      check: (r) => r.error && r.error.startsWith("Stopped") && !r.stdout,
+      detail: true,
+    },
+    {
       name: "System.exit() tidak merusak halaman",
       code: 'System.out.println("keluar");\nSystem.exit(0);',
       check: (r) => r.stdout.trim() === "keluar" && !r.error,
@@ -144,7 +185,7 @@
       btn.disabled = false;
       return;
     }
-    lines.push("Versi Java: " + (runner.javaVersion || 8));
+    lines.push("Versi Java: " + (runner.javaVersion || 8) + " | Terminal interaktif: " + (runner.interactive ? "ya" : "tidak (memakai kotak Input)"));
     lines.push("Memuat Java: " + fmt(runner.timing.init) + " | Kompilasi pertama (pemanasan): " + fmt(runner.timing.warmup));
 
     let passed = 0;
@@ -159,7 +200,33 @@
         lines.push("DILEWATI " + t.name + " (butuh Java " + t.minVersion + ")");
         continue;
       }
-      const r = await runner.run(t.code, t.stdin || "", {});
+      if (t.interactive && !runner.interactive) {
+        row.children[1].textContent = "– dilewati (terminal interaktif tidak tersedia)";
+        lines.push("DILEWATI " + t.name + " (terminal interaktif tidak tersedia; memakai kotak Input)");
+        continue;
+      }
+      let r;
+      if (t.interactive) {
+        const typed = (t.typed || []).slice();
+        let stopTimer = null;
+        r = await runner.run(t.code, "", {
+          interactive: true,
+          onStart: () => {
+            if (t.stopEarly) stopTimer = setTimeout(() => runner.stop(), t.stopEarly);
+          },
+          onRunStart: () => {
+            if (t.stopAfter) stopTimer = setTimeout(() => runner.stop(), t.stopAfter);
+          },
+          onInputRequest: () => {
+            if (!typed.length) return;
+            const next = typed.shift();
+            setTimeout(() => runner.sendInput(next + "\n"), t.typeDelay || 200);
+          },
+        });
+        clearTimeout(stopTimer);
+      } else {
+        r = await runner.run(t.code, t.stdin || "", {});
+      }
       const good = !!t.check(r);
       if (good) passed++;
       const tm = runner.lastTiming || {};
@@ -170,7 +237,7 @@
       lines.push((good ? "LULUS " : "GAGAL ") + t.name + " | compile " + fmt(tm.compile) + " | run " + fmt(tm.run) +
         (good && !t.detail ? "" : " | error=" + r.error + " | out=" + JSON.stringify(r.stdout.slice(0, 200)) + " | err=" + JSON.stringify(r.stderr.slice(0, 300))));
     }
-    const ran = TESTS.filter((t) => !t.minVersion || (runner.javaVersion || 8) >= t.minVersion).length;
+    const ran = TESTS.filter((t) => (!t.minVersion || (runner.javaVersion || 8) >= t.minVersion) && (!t.interactive || runner.interactive)).length;
     summary.textContent = "Java " + (runner.javaVersion || 8) + ": " + passed + " dari " + ran + " uji lulus. Memuat Java " + fmt(runner.timing.init) +
       ", kompilasi pertama " + fmt(runner.timing.warmup) + ".";
     lines.splice(3, 0, "Hasil: " + passed + "/" + ran);

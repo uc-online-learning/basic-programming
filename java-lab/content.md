@@ -31,7 +31,7 @@ int b = 3;
 System.out.println("a + b = " + (a + b));
 ```
 
-Input dibaca dengan `Scanner`. Isi kotak *Input* dengan angka lain, lalu jalankan ulang.
+Input dibaca dengan `Scanner`. Jalankan, lalu ketik angkanya langsung di terminal dan tekan `Enter`, seperti di IntelliJ.
 
 ```java playground title="Jumlah 1 sampai n" stdin="10"
 Scanner input = new Scanner(System.in);

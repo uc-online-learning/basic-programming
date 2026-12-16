@@ -353,6 +353,9 @@
         span.textContent = text;
         pre.append(span);
       },
+      start() {},
+      requestInput() {},
+      setRunning() {},
       finish(result, code) {
         if (!result.stdout && !result.stderr && !result.error) {
           pre.textContent = "(program selesai tanpa output)";
@@ -366,6 +369,136 @@
     };
   }
 
+  /* ------------------------------------------------------------------ */
+  /* IDE-style terminal for Java (looks like IntelliJ's Run window)      */
+  /* ------------------------------------------------------------------ */
+
+  function terminalPanel() {
+    const body = el("pre", { class: "term-body", tabindex: "-1" });
+    const name = el("span", { class: "term-name", text: "Main" });
+    const state = el("span", { class: "term-state" });
+    const stopBtn = el("button", { type: "button", class: "term-stop", title: "Hentikan program", hidden: true }, [document.createTextNode("■ Stop")]);
+    const head = el("div", { class: "term-head" }, [el("span", { class: "term-tab", text: "Run" }), name, state, stopBtn]);
+    const hint = el("div", { class: "pg-hint", hidden: true });
+    const panel = el("div", { class: "pg-term-wrap", hidden: true }, [el("div", { class: "pg-term" }, [head, body]), hint]);
+    let style = "";
+    let input = null;
+    let onStop = null;
+
+    const scroll = () => { body.scrollTop = body.scrollHeight; };
+    const add = (text, cls) => {
+      if (!text) return;
+      const span = el("span", { class: cls || null });
+      span.textContent = text;
+      if (input) input.before(span);
+      else body.append(span);
+    };
+    const endsWithNewline = () => {
+      const t = body.textContent;
+      return !t || t.endsWith("\n");
+    };
+    // Renders text with the colour codes the Java runner adds (31 red, 32 green, 0 reset).
+    const addAnsi = (text) => {
+      const parts = text.split(/\x1b\[(\d+)m/);
+      for (let i = 0; i < parts.length; i++) {
+        if (i % 2 === 1) {
+          const code = parts[i];
+          style = code === "31" ? "err" : code === "32" ? "in" : "";
+        } else add(parts[i], style);
+      }
+    };
+    const removeInput = () => {
+      if (input) {
+        input.remove();
+        input = null;
+      }
+    };
+    stopBtn.addEventListener("click", () => onStop && onStop());
+    body.addEventListener("click", () => { if (input) input.focus(); });
+
+    return {
+      panel,
+      clear() {
+        panel.hidden = false;
+        body.textContent = "";
+        style = "";
+        input = null;
+        hint.hidden = true;
+        state.textContent = "";
+      },
+      start(info) {
+        name.textContent = info.className;
+        add("java " + info.className + "\n", "cmd");
+      },
+      append(stream, text) {
+        if (stream === "stderr") {
+          if (!endsWithNewline()) add("\n");
+          add(text.replace(/\n?$/, "\n"), "err");
+        } else addAnsi(text);
+        scroll();
+      },
+      setRunning(running, stopHandler) {
+        onStop = stopHandler || null;
+        stopBtn.hidden = !running || !stopHandler;
+        state.textContent = running ? "berjalan…" : "";
+      },
+      requestInput(send) {
+        if (input) return;
+        state.textContent = "menunggu input…";
+        input = el("input", { class: "term-input", type: "text", spellcheck: "false", autocomplete: "off", "aria-label": "Ketik input untuk program, lalu tekan Enter" });
+        body.append(input);
+        input.addEventListener("keydown", (e) => {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          const line = input.value;
+          removeInput();
+          add(line + "\n", "in");
+          state.textContent = "berjalan…";
+          scroll();
+          send(line + "\n");
+        });
+        scroll();
+        input.focus({ preventScroll: true });
+      },
+      finish(result, code) {
+        removeInput();
+        state.textContent = "";
+        const nl = () => (endsWithNewline() ? "" : "\n");
+        if (result.error && result.error.startsWith("CompileError")) {
+          add(nl() + "\nKompilasi gagal. Program tidak dijalankan.\n", "cmd");
+        } else if (result.exitCode !== null && result.exitCode !== undefined) {
+          if (result.error && result.error.startsWith("Timeout")) add(nl() + "[Program dihentikan: berjalan lebih dari batas waktu]\n", "err");
+          else if (result.error && result.error.startsWith("OutputLimit")) add(nl() + "[Program dihentikan: output terlalu panjang]\n", "err");
+          add(nl() + "\nProcess finished with exit code " + result.exitCode + "\n", "cmd");
+        } else if (result.error) {
+          add(nl() + "\n[Program tidak bisa dijalankan]\n", "err");
+        }
+        scroll();
+        const h = hintFor(result.error, code);
+        hint.hidden = !h;
+        hint.textContent = h ? "Petunjuk: " + h : "";
+      },
+    };
+  }
+
+  function makeOutput() {
+    return lang() === "java" ? terminalPanel() : outputPanel();
+  }
+
+  // Options for an interactive run: output appears live and the program waits for typed input.
+  function liveOptions(out) {
+    return {
+      echo: true,
+      interactive: true,
+      onStart: (info) => {
+        out.start(info);
+        if (info.live) out.setRunning(true, () => runner && runner.stop && runner.stop());
+      },
+      onOutput: (s, t) => out.append(s, t),
+      onInputRequest: () => out.requestInput((line) => runner.sendInput(line)),
+    };
+  }
+
   function stdinBox(initial) {
     const ta = el("textarea", { class: "pg-stdin-text", rows: "2", spellcheck: "false", placeholder: "Contoh:\n5" });
     ta.value = initial || "";
@@ -373,13 +506,20 @@
       el("label", { class: "pg-label", text: lang() === "java" ? "Input untuk program (dibaca oleh Scanner, satu nilai per baris)" : "Input untuk program (satu baris untuk setiap input())" }),
       ta,
     ]);
-    return {
+    const api = {
       box,
+      lastCode: "",
       get value() { return ta.value; },
       set value(v) { ta.value = v; },
-      update(code) { box.hidden = !usesInput(code); },
+      update(code) { api.lastCode = code; box.hidden = !usesInput(code); },
     };
+    stdinBoxes.push(api);
+    return api;
   }
+
+  // When the Java terminal turns out to be interactive, the Input boxes are not needed.
+  const stdinBoxes = [];
+  document.addEventListener("pyplay:runner-ready", () => stdinBoxes.forEach((b) => b.update(b.lastCode)));
 
   function header(title, kind, actions) {
     return el("div", { class: "pg-head" }, [
@@ -408,7 +548,7 @@
     root.classList.add("pg");
 
     let editor;
-    const out = outputPanel();
+    const out = makeOutput();
     const stdin = stdinBox(root.dataset.stdin ? root.dataset.stdin.replace(/\\n/g, "\n") : "");
     const runBtn = button("▶ Jalankan", "primary", () => run(), "Ctrl+Enter");
 
@@ -416,7 +556,8 @@
       runBtn.disabled = true;
       runBtn.textContent = "Menjalankan…";
       out.clear();
-      const result = await getRunner().run(editor.getValue(), stdin.value, { echo: true, onOutput: (s, t) => out.append(s, t) });
+      const result = await getRunner().run(editor.getValue(), stdin.value, liveOptions(out));
+      out.setRunning(false);
       out.finish(result, editor.getValue());
       runBtn.disabled = false;
       runBtn.textContent = "▶ Jalankan";
@@ -446,7 +587,7 @@
 
     const guess = el("textarea", { class: "pg-guess", rows: "3", spellcheck: "false", placeholder: "Tulis tebakan output di sini, persis seperti yang akan dicetak…" });
     const verdict = el("div", { class: "pg-verdict", hidden: true });
-    const out = outputPanel();
+    const out = makeOutput();
     const runBtn = button("▶ Jalankan & cek tebakan", "primary", () => run());
 
     async function run() {
@@ -459,7 +600,11 @@
       runBtn.disabled = true;
       out.clear();
       // No input echo here: the guess is compared with the program's own output.
-      const result = await getRunner().run(code, root.dataset.stdin || "", { echo: false, onOutput: (s, t) => out.append(s, t) });
+      const result = await getRunner().run(code, root.dataset.stdin || "", {
+        echo: false,
+        onStart: (info) => out.start(info),
+        onOutput: (s, t) => out.append(s, t),
+      });
       out.finish(result, code);
       const ok = normalizeOutput(guess.value) === normalizeOutput(result.stdout);
       verdict.hidden = false;
@@ -495,6 +640,7 @@
   }
 
   function usesInput(code) {
+    if (runner && runner.interactive) return false; // typed directly into the terminal
     if (runner && runner.usesInput) return runner.usesInput(code);
     if (lang() === "java") return /\bScanner\b|System\.in\b/.test(code);
     return /\binput\s*\(/.test(code);
@@ -532,7 +678,7 @@
     root.classList.toggle("is-done", state.done);
 
     const badge = el("span", { class: "pg-done", text: "Selesai ✓", hidden: !state.done });
-    const out = outputPanel();
+    const out = makeOutput();
     const stdin = stdinBox(tests[0] ? tests[0].input || "" : "");
     const results = el("div", { class: "pg-results", hidden: true });
     let editor;
@@ -544,7 +690,8 @@
       runBtn.disabled = true;
       out.clear();
       results.hidden = true;
-      const result = await getRunner().run(editor.getValue(), stdin.value, { echo: true, onOutput: (s, t) => out.append(s, t) });
+      const result = await getRunner().run(editor.getValue(), stdin.value, liveOptions(out));
+      out.setRunning(false);
       out.finish(result, editor.getValue());
       runBtn.disabled = false;
     }
