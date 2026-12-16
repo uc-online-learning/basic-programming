@@ -123,8 +123,8 @@ System.out.println(n * (n + 1) / 2);
 ````
 
 - `title`: judul blok (opsional).
-- `stdin`: isi awal kotak Input (opsional). Untuk beberapa baris input, pisahkan dengan `\n`, misalnya `stdin="3.6\n85"`.
-- Kotak Input muncul otomatis jika kodenya memakai `Scanner`. Di blok Coba, nilai input ikut ditampilkan di output seperti di terminal (`Sampai angka berapa? 10`).
+- `stdin`: input cadangan (opsional). Biasanya tidak perlu, karena mahasiswa mengetik input langsung di terminal. Nilai ini hanya dipakai jika browser tidak mendukung terminal interaktif; pisahkan beberapa baris dengan `\n`, misalnya `stdin="3.6\n85"`.
+- Jika kodenya membaca input, mahasiswa mengetiknya langsung di terminal saat program berjalan, seperti di IntelliJ.
 
 ### 5.2 Blok Tebak (tebak output dulu, baru jalankan)
 
@@ -279,7 +279,8 @@ Bilah "Latihan selesai x / y" muncul otomatis di atas latihan pertama jika ada d
 
 - **Versi lain untuk satu halaman:** tambahkan `java_version: 21` (atau 17, 11, 8) di bagian atas `content.md`. Biasanya tidak perlu.
 - **Batas waktu 5 detik.** Program yang berjalan lebih lama, misalnya karena perulangan tanpa henti, dihentikan otomatis dan mahasiswa mendapat petunjuk.
-- **Input** dibaca dengan `Scanner(System.in)` dari kotak Input atau dari `input` di blok `tests`.
+- **Terminal seperti IntelliJ.** Hasil blok Coba dan tombol *Jalankan* di latihan tampil di terminal gelap di bawah kode: baris `java Main`, output, input yang diketik (hijau), error (merah), dan `Process finished with exit code …`. Jika program membaca input dengan `Scanner` atau `IO.readln`, terminal menunggu mahasiswa mengetik lalu menekan `Enter`. Tombol *■ Stop* menghentikan program. Waktu menunggu input tidak dihitung dalam batas 5 detik.
+- **Input saat pemeriksaan latihan** diambil dari `input` di blok `tests`, bukan diketik.
 - **Pemuatan pertama** memerlukan beberapa detik, karena browser perlu mengunduh Java dan menyiapkan compiler. Setelah itu, setiap compile dan run biasanya kurang dari 2 detik.
 
 ---

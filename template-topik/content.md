@@ -23,6 +23,7 @@ lead: Satu kalimat pembuka yang menjelaskan apa yang dipelajari di topik ini.
 :::howto title="Cara memakai halaman ini"
 - Semua kode bisa **diubah dan dijalankan**. Tekan *▶ Jalankan* atau `Ctrl` + `Enter`.
 - Kode cukup ditulis sebagai baris-baris perintah. Halaman ini otomatis menambahkan `public class Main` dan `main(...)`, serta mengimpor `java.util.*`.
+- Jika program meminta input, ketik langsung di terminal di bawah kode lalu tekan `Enter`.
 - Pada blok *Tebak*, tulis dulu tebakan outputmu sebelum menjalankan kode.
 :::
 
@@ -43,7 +44,7 @@ String nama = "Java";
 System.out.println("Halo, " + nama);
 ```
 
-Blok Coba dengan input awal (pisahkan beberapa baris input dengan `\n`):
+Blok Coba yang membaca input. Saat dijalankan, mahasiswa mengetik inputnya langsung di terminal:
 
 ```java playground title="Contoh dengan input" stdin="Budi\n20"
 Scanner input = new Scanner(System.in);

@@ -17,6 +17,7 @@ footer: Pemrograman Dasar · Materi belajar mandiri, tidak dinilai. Kode Java di
 - Semua kode di halaman ini bisa **diubah dan dijalankan**. Tekan *▶ Jalankan* atau `Ctrl` + `Enter`.
 - Jangan takut merusak kode. Tombol *↺ Reset* selalu mengembalikan kode awal.
 - Kode cukup ditulis sebagai baris-baris perintah. Halaman ini otomatis menambahkan `public class Main` dan `main(...)`, serta mengimpor `java.util.*`.
+- Hasil program tampil di terminal di bawah kode, seperti jendela *Run* di IntelliJ. Jika program meminta input, ketik langsung di terminal lalu tekan `Enter`. Tombol *■ Stop* menghentikan program.
 - Pada blok *Tebak*, tulis dulu tebakan outputmu sebelum menjalankan kode. Menebak dulu membuatmu benar-benar membaca kode.
 - Program yang berjalan lebih dari 5 detik, misalnya karena perulangannya tidak pernah berhenti, dihentikan otomatis.
 :::
@@ -144,7 +145,7 @@ Telusuri setiap putaran:
 Kondisinya `angka < 5`, jadi perulangan berhenti sebelum 5. Hasilnya 10, bukan 15.
 :::
 
-Program di bawah membaca input dengan `Scanner`. Isi kotak *Input* dengan angka lain, lalu jalankan ulang.
+Program di bawah membaca input dengan `Scanner`. Jalankan, lalu ketik angkanya di terminal dan tekan `Enter`. Coba lagi dengan angka lain.
 
 ```java playground title="Jumlah 1 sampai n" stdin="10"
 Scanner input = new Scanner(System.in);

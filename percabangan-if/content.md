@@ -16,6 +16,7 @@ footer: Pemrograman Dasar · Materi belajar mandiri, tidak dinilai. Kode Java di
 :::howto title="Cara memakai halaman ini"
 - Semua kode bisa **diubah dan dijalankan**. Tekan *▶ Jalankan* atau `Ctrl` + `Enter`. Tombol *↺ Reset* mengembalikan kode awal.
 - Kode cukup ditulis sebagai baris-baris perintah. Halaman ini otomatis menambahkan `public class Main` dan `main(...)`, serta mengimpor `java.util.*`.
+- Hasil program tampil di terminal di bawah kode, seperti jendela *Run* di IntelliJ. Jika program meminta input, ketik langsung di terminal lalu tekan `Enter`. Tombol *■ Stop* menghentikan program.
 - Pada blok *Tebak*, tulis dulu tebakan outputmu sebelum menjalankan kode.
 - Saat pertama dibuka, Java perlu dimuat beberapa detik. Tunggu sampai penanda di pojok kanan bawah menunjukkan **Java siap**.
 :::
@@ -24,7 +25,7 @@ footer: Pemrograman Dasar · Materi belajar mandiri, tidak dinilai. Kode Java di
 
 Sejauh ini program kita selalu menjalankan semua baris dari atas ke bawah. Padahal di dunia nyata, banyak keputusan bergantung pada keadaan: *kalau hujan, bawa payung*; *kalau nilainya 70 atau lebih, mahasiswa lulus*.
 
-Di Java, keputusan seperti itu ditulis dengan `if`. Isi kotak *Input* dengan nilai yang berbeda, misalnya `85` lalu `55`, dan perhatikan outputnya.
+Di Java, keputusan seperti itu ditulis dengan `if`. Jalankan program di bawah, lalu ketik nilainya langsung di terminal dan tekan `Enter`. Coba beberapa kali dengan nilai berbeda, misalnya `85` lalu `55`, dan perhatikan outputnya.
 
 ```java playground title="Lulus atau tidak?" stdin="85"
 Scanner input = new Scanner(System.in);
@@ -204,7 +205,7 @@ if (ipk >= 3.5 && kehadiran >= 80) {
 ```
 
 :::tip
-**Coba sendiri:** ubah input menjadi IPK `3.8` dan kehadiran `70`. Lalu ganti `&&` menjadi `||` dan jalankan lagi. Apa bedanya?
+**Coba sendiri:** jalankan lagi dengan IPK `3.8` dan kehadiran `70`. Lalu ganti `&&` menjadi `||` dan jalankan sekali lagi dengan input yang sama. Apa bedanya?
 :::
 
 ## 6. Kesalahan yang sering terjadi
