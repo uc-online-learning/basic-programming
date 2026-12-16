@@ -61,6 +61,7 @@ lead: Satu kalimat pembuka di bawah judul.
 | Kunci | Fungsi |
 |---|---|
 | `language` | Bahasa pemrograman halaman. Tulis `language: java`. **Wajib** untuk halaman Java; tanpa baris ini, kode dijalankan sebagai Python. |
+| `java_version` | Versi Java untuk halaman ini (opsional). Bawaannya 25. |
 | `title` | Judul besar halaman. Boleh memakai `kode`. |
 | `eyebrow` | Teks kecil di atas judul. |
 | `lead` | Kalimat pembuka di bawah judul. |
@@ -267,7 +268,16 @@ Bilah "Latihan selesai x / y" muncul otomatis di atas latihan pertama jika ada d
 
 - **Cukup tulis perintahnya.** Jika kode tidak berisi `class`, halaman otomatis membungkusnya dengan `public class Main { public static void main(String[] args) { ... } }` dan mengimpor `java.util.*`. Jadi `Scanner` bisa langsung dipakai. Baris `import` di awal kode tetap boleh ditulis.
 - **Program lengkap juga boleh.** Jika kode berisi `class` dengan method `main`, kode dijalankan apa adanya. Nama class bebas.
-- **Versi Java:** compiler yang berjalan di browser adalah **Java 8**. Fitur yang lebih baru belum bisa dipakai, misalnya `var`, `String.repeat()`, `switch` dengan tanda panah (`case 1 ->`), text block (`"""`), dan `record`.
+- **Versi Java: 25 (LTS).** Fitur Java modern bisa dipakai, misalnya `var`, `String.repeat()`, `switch` dengan tanda panah (`case 1 ->`), text block (`"""`), dan `record`.
+- **`void main()` tanpa class (Java 25).** Program juga boleh ditulis seperti ini; method lain boleh ditulis di sampingnya, dan `Scanner` bisa dipakai tanpa `import`:
+
+  ```java
+  void main() {
+      IO.println("Halo!");
+  }
+  ```
+
+- **Versi lain untuk satu halaman:** tambahkan `java_version: 21` (atau 17, 11, 8) di bagian atas `content.md`. Biasanya tidak perlu.
 - **Batas waktu 5 detik.** Program yang berjalan lebih lama, misalnya karena perulangan tanpa henti, dihentikan otomatis dan mahasiswa mendapat petunjuk.
 - **Input** dibaca dengan `Scanner(System.in)` dari kotak Input atau dari `input` di blok `tests`.
 - **Pemuatan pertama** memerlukan beberapa detik, karena browser perlu mengunduh Java dan menyiapkan compiler. Setelah itu, setiap compile dan run biasanya kurang dari 2 detik.

@@ -143,7 +143,7 @@ Semua perubahan tercatat di GitHub. Jika ada yang salah, versi sebelumnya bisa d
 
 ## Teknologi
 
-Java berjalan di browser dengan [CheerpJ](https://cheerpj.com): kode di-compile oleh compiler Java 8 asli (`assets/java/tools.jar`, dari OpenJDK) lalu dijalankan oleh `assets/java/pgrunner.jar`, yang menangani input, output, dan batas waktu (lihat `assets/java/README.md`). Editor kode memakai [CodeMirror 5](https://codemirror.net/5/), Markdown dibaca dengan [marked](https://marked.js.org), dan blok tes dengan [js-yaml](https://github.com/nodeca/js-yaml). Pustaka-pustaka ini dimuat dari internet (CheerpJ dan jsDelivr), jadi tidak ada server atau proses build.
+Java berjalan di browser dengan [CheerpJ](https://cheerpj.com): kode di-compile oleh compiler Java 25 asli yang sudah ada di dalam CheerpJ, lalu dijalankan oleh `assets/java/pgrunner.jar`, yang menangani input, output, dan batas waktu (lihat `assets/java/README.md`). Editor kode memakai [CodeMirror 5](https://codemirror.net/5/), Markdown dibaca dengan [marked](https://marked.js.org), dan blok tes dengan [js-yaml](https://github.com/nodeca/js-yaml). Pustaka-pustaka ini dimuat dari internet (CheerpJ dan jsDelivr), jadi tidak ada server atau proses build.
 
 **Versi Python** dari materi ini diarsipkan di branch `arsip-python` (buka repositori di GitHub, lalu pilih branch tersebut).
 

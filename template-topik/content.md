@@ -54,6 +54,14 @@ int umur = input.nextInt();
 System.out.println(nama + " berumur " + umur + " tahun");
 ```
 
+Di Java 25, program juga boleh ditulis sebagai `void main()` tanpa class:
+
+```java playground title="Contoh gaya Java 25"
+void main() {
+    IO.println("Halo dari Java 25!");
+}
+```
+
 Program lengkap dengan class sendiri juga boleh:
 
 ```java playground title="Contoh program lengkap"
