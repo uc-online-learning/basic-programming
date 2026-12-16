@@ -9,14 +9,14 @@ footer: Prototipe. Java dijalankan di browser dengan CheerpJ (cheerpj.com).
 ---
 
 :::note title="Tentang halaman ini"
-Halaman ini memakai sistem yang sama dengan materi Python (blok Coba, Tebak, dan Latihan), tetapi kodenya **Java**. Kode di-compile dengan compiler Java asli (`javac`) dan dijalankan di browser, tanpa server.
+Halaman ini memakai sistem yang sama dengan materi Python (blok Coba, Tebak, dan Latihan), tetapi kodenya **Java**. Kode di-compile dengan compiler Java 25 asli (`javac`) dan dijalankan di browser, tanpa server.
 
 Saat pertama dibuka, browser perlu mengunduh Java dan menyiapkan compiler. Proses ini lebih lama daripada Python. Lihat penanda di pojok kanan bawah.
 :::
 
 ## 1. Uji otomatis
 
-Tekan tombol di bawah setelah penanda di pojok kanan bawah menunjukkan **Java siap**. Uji ini memeriksa semua fitur yang dibutuhkan materi dan mengukur waktunya di komputer ini.
+Tekan tombol di bawah setelah penanda di pojok kanan bawah menunjukkan **Java 25 siap**. Uji ini memeriksa semua fitur yang dibutuhkan materi dan mengukur waktunya di komputer ini.
 
 <div id="java-selftest"></div>
 
@@ -52,6 +52,21 @@ public class Salam {
         String nama = "Rina";
         System.out.println("Selamat pagi, " + nama + "!");
     }
+}
+```
+
+Sejak Java 25, program juga boleh ditulis sebagai `void main()` tanpa class. Method lain bisa ditulis di sampingnya, dan `Scanner` bisa dipakai tanpa `import`:
+
+```java playground title="Java 25: void main()" stdin="7"
+int kuadrat(int x) {
+    return x * x;
+}
+
+void main() {
+    Scanner input = new Scanner(System.in);
+    IO.print("Angka: ");
+    int n = input.nextInt();
+    IO.println("Kuadratnya " + kuadrat(n));
 }
 ```
 

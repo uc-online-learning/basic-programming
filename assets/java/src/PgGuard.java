@@ -32,6 +32,21 @@ public final class PgGuard {
         deadline = Long.MAX_VALUE;
     }
 
+    /**
+     * Replaces System.exit() in student code (java-runner.js rewrites the
+     * call). Ending the whole JVM would break the page, so this only ends
+     * the student's program.
+     */
+    public static void exit(int status) {
+        throw new PgExit(status);
+    }
+
+    /** Thrown by exit(). An Error, so catch (Exception e) does not swallow it. */
+    public static final class PgExit extends Error {
+        final int status;
+        PgExit(int status) { super("exit", null, false, false); this.status = status; }
+    }
+
     /** Thrown when the time limit is reached. An Error, so catch (Exception e) in student code does not swallow it. */
     public static final class PgTimeout extends Error {
         PgTimeout() { super("time limit", null, false, false); }

@@ -106,15 +106,23 @@ public class PgRunner {
             public void run() {
                 try {
                     Class<?> cls = Class.forName(className, true, loader);
-                    Method main = cls.getMethod("main", String[].class);
-                    if (!Modifier.isStatic(main.getModifiers())) throw new NoSuchMethodException("main is not static");
+                    Method main = findMain(cls);
+                    if (main == null) throw new NoSuchMethodException("main");
                     main.setAccessible(true);
-                    main.invoke(null, (Object) new String[0]);
+                    Object target = null;
+                    if (!Modifier.isStatic(main.getModifiers())) {
+                        // Java 25: an instance main method, e.g. "void main() { ... }"
+                        java.lang.reflect.Constructor<?> ctor = cls.getDeclaredConstructor();
+                        ctor.setAccessible(true);
+                        target = ctor.newInstance();
+                    }
+                    if (main.getParameterTypes().length == 1) main.invoke(target, (Object) new String[0]);
+                    else main.invoke(target);
                 } catch (InvocationTargetException ite) {
                     report(ite.getCause(), status, out, err);
                 } catch (NoSuchMethodException nsme) {
                     status[0] = "exception|NoMainMethod|" + className;
-                    System.err.println("Tidak ditemukan method: public static void main(String[] args) di class " + className);
+                    System.err.println("Tidak ditemukan method main di class " + className + ". Tulis public static void main(String[] args) atau, di Java 25, void main().");
                 } catch (Throwable t) {
                     report(t, status, out, err);
                 } finally {
@@ -198,7 +206,7 @@ public class PgRunner {
 
     static void report(Throwable t, String[] status, LimitedBuffer out, LimitedBuffer err) {
         if (t instanceof OutputLimitError || out.full || err.full) { status[0] = "outputlimit"; return; }
-        if (t instanceof ExitRequested) { status[0] = "ok"; return; }
+        if (t instanceof ExitRequested || t instanceof PgGuard.PgExit) { status[0] = "ok"; return; }
         if (t instanceof ThreadDeath || t instanceof PgGuard.PgTimeout) { status[0] = "timeout"; return; }
         String name = t.getClass().getName();
         String msg = t.getMessage() == null ? "" : t.getMessage();
@@ -218,6 +226,23 @@ public class PgRunner {
         try {
             err.write(sb.toString().getBytes("UTF-8"));
         } catch (Throwable ignored) { }
+    }
+
+    /**
+     * Finds the method to start, following the Java 25 launch rules:
+     * main(String[]) before main(), static or not, any access level.
+     */
+    static Method findMain(Class<?> cls) {
+        Method noArgs = null;
+        for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Method m : c.getDeclaredMethods()) {
+                if (!m.getName().equals("main") || m.getReturnType() != void.class) continue;
+                Class<?>[] params = m.getParameterTypes();
+                if (params.length == 1 && params[0] == String[].class) return m;
+                if (params.length == 0 && noArgs == null) noArgs = m;
+            }
+        }
+        return noArgs;
     }
 
     /** Delete earlier run folders next to this one, so the browser storage does not fill up. */

@@ -2,7 +2,8 @@
  * java-runner.js: runs Java code for the course pages, in the browser.
  *
  * Uses CheerpJ (a Java runtime for the browser, https://cheerpj.com) to run
- * the real Java compiler (javac, from tools.jar) and then the program, via
+ * the real Java compiler (javac; built into the runtime from Java 11, from
+ * tools.jar for Java 8) and then the program, via
  * PgRunner (pgrunner.jar), which handles input, output capture, timeouts
  * and System.exit(). Both jars live in assets/java/.
  *
@@ -11,6 +12,8 @@
  * Short snippets without a class are wrapped automatically in
  *   public class Main { public static void main(String[] args) { ... } }
  * with java.util.* imported, so beginners can start with plain statements.
+ * From Java 25, a file with "void main() { ... }" and no class (a compact
+ * source file) is compiled as it is.
  */
 (function () {
   "use strict";
@@ -21,6 +24,11 @@
   const RUNNER_JAR = JAVA_DIR + "pgrunner.jar";
   const CHEERPJ_LOADER = window.CHEERPJ_LOADER || "https://cjrtnc.leaningtech.com/5.0/loader.js";
   const RUN_TIMEOUT_MS = window.PY_TIMEOUT_MS || 5000;
+  // Java version for the browser runtime: 25 (default), 21, 17, 11 or 8.
+  // A page can choose another one with `java_version:` in its front matter.
+  const JAVA_VERSION = Number(window.PYPLAY_JAVA_VERSION) || 25;
+  // From Java 11, the compiler is part of the CheerpJ runtime. Java 8 needs tools.jar.
+  const JAVAC_CLASSPATH = JAVA_VERSION === 8 ? TOOLS_JAR : "";
   const HARD_TIMEOUT_MS = RUN_TIMEOUT_MS + 20000; // safety net if the JVM stops responding
 
   function loadScript(src) {
@@ -54,6 +62,10 @@
     if (/\bclass\s+[A-Za-z_]\w*/.test(bare)) {
       const m = bare.match(/public\s+(?:final\s+)?class\s+([A-Za-z_]\w*)/) || bare.match(/\bclass\s+([A-Za-z_]\w*)/);
       return { source: code, className: m[1], offset: 0, wrapped: false };
+    }
+    // Java 25 compact source file: methods (including main) without a class.
+    if (/(^|\n)[ \t]*(?:(?:public|static|private|protected|final)\s+)*void\s+main\s*\(/.test(bare)) {
+      return { source: code, className: "Main", offset: 0, wrapped: false, compact: true };
     }
     // Snippet: move import lines to the header (keeping line numbers), then wrap.
     const imports = [];
@@ -95,6 +107,13 @@
       if (/\s/.test(c)) { i++; continue; }
       if (c === "/" && src[i + 1] === "/") { while (i < n && src[i] !== "\n") i++; continue; }
       if (c === "/" && src[i + 1] === "*") { const e = src.indexOf("*/", i + 2); i = e < 0 ? n : e + 2; continue; }
+      if (src.startsWith('"""', i)) {
+        const start = i;
+        const e = src.indexOf('"""', i + 3);
+        i = e < 0 ? n : e + 3;
+        toks.push({ t: "str", s: start, e: i });
+        continue;
+      }
       if (c === '"' || c === "'") {
         const start = i++;
         while (i < n && src[i] !== c) { if (src[i] === "\\") i++; if (src[i] === "\n") break; i++; }
@@ -178,6 +197,11 @@
       };
       for (let i = 0; i < T.length; i++) {
         const t = T[i].t;
+        // System.exit(...) would end the whole Java runtime in the browser; end only the program.
+        if (t === "System" && T[i + 1] && T[i + 1].t === "." && T[i + 2] && T[i + 2].t === "exit" && T[i + 3] && T[i + 3].t === "(") {
+          edits.push({ pos: T[i].s, del: T[i + 2].e - T[i].s, text: "PgGuard.exit" });
+          continue;
+        }
         if ((t === "for" || t === "while") && !doTails.has(i) && T[i + 1] && T[i + 1].t === "(") {
           addBody(match(i + 1) + 1);
         } else if (t === "do") {
@@ -211,6 +235,8 @@
     if (type === "LoadError") return "Java gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.";
     if (type === "Broken") return "Java berhenti merespons. Muat ulang halaman, lalu jalankan lagi.";
     if (type === "CompileError") {
+      if (/compact source files? (is|are) a preview feature|class, interface, enum,? or record expected/.test(m) && /\bvoid\s+main\s*\(/.test(code || "") && JAVA_VERSION < 25)
+        return "Menulis void main() tanpa class baru bisa di Java 25. Halaman ini memakai Java " + JAVA_VERSION + ", jadi tulis program di dalam class, atau tulis perintahnya saja tanpa main.";
       if (/';' expected/.test(m)) return "Sepertinya ada titik koma (;) yang terlupa di akhir pernyataan, di baris yang ditunjuk atau baris sebelumnya.";
       if (/cannot find symbol/.test(m))
         return "Ada nama variabel, method, atau class yang belum dibuat, atau salah ketik. Java membedakan huruf besar dan kecil: System, String, dan Scanner diawali huruf besar.";
@@ -251,6 +277,7 @@
     constructor(setStatus) {
       this.setStatus = setStatus || (() => {});
       this.seq = 0;
+      this.javaVersion = JAVA_VERSION;
       this.queue = Promise.resolve();
       this.timing = {};
       this.lastTiming = {};
@@ -261,7 +288,7 @@
     async _init() {
       try {
         const t0 = performance.now();
-        this.setStatus("loading", "Memuat Java…");
+        this.setStatus("loading", "Memuat Java " + JAVA_VERSION + "…");
         if (!window.cheerpjInit) await loadScript(CHEERPJ_LOADER);
         let c = document.getElementById("console");
         if (!c) {
@@ -271,7 +298,7 @@
           document.body.append(c);
         }
         this.consoleEl = c;
-        await window.cheerpjInit({ status: "none", version: 8 });
+        await window.cheerpjInit({ status: "none", version: JAVA_VERSION });
         this.timing.init = performance.now() - t0;
 
         this.setStatus("loading", "Menyiapkan compiler Java…");
@@ -280,7 +307,7 @@
         this.timing.warmup = performance.now() - t1;
         if (warm.stdout !== "ok") throw new Error("Uji awal gagal: " + (warm.stderr || warm.error));
 
-        this.setStatus("ready", "Java siap");
+        this.setStatus("ready", "Java " + JAVA_VERSION + " siap");
         return true;
       } catch (e) {
         console.error("Java failed to load:", e);
@@ -345,7 +372,7 @@
         return this._finish(result, timing, opts);
       }
       const javac = () => withTimeout(
-        window.cheerpjRunMain("com.sun.tools.javac.Main", TOOLS_JAR, strDir + prep.className + ".java",
+        window.cheerpjRunMain("com.sun.tools.javac.Main", JAVAC_CLASSPATH, strDir + prep.className + ".java",
           "-d", outDir, "-cp", RUNNER_JAR, "-encoding", "UTF-8", "-nowarn"),
         HARD_TIMEOUT_MS
       );

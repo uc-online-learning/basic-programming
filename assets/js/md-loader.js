@@ -370,6 +370,7 @@
     // under `scripts:` in the front matter (paths relative to content.md).
     const extra = [];
     if (String(meta.language || "python").toLowerCase() === "java") {
+      if (meta.java_version) window.PYPLAY_JAVA_VERSION = Number(meta.java_version);
       extra.push(ASSET_BASE + "js/java-runner.js");
       extra.push("https://cdn.jsdelivr.net/npm/codemirror@5.65.21/mode/clike/clike.js");
     }

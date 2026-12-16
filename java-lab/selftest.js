@@ -61,6 +61,47 @@
       check: (r) => r.stdout.trim() === "masih hidup",
     },
     {
+      name: "Java modern: var dan String.repeat()",
+      minVersion: 11,
+      code: 'var garis = "=-".repeat(3);\nSystem.out.println(garis);',
+      check: (r) => r.stdout.trim() === "=-=-=-",
+    },
+    {
+      name: "Java modern: switch dengan tanda panah",
+      minVersion: 14,
+      code: 'int hari = 3;\nString nama = switch (hari) {\n    case 1 -> "Senin";\n    case 3 -> "Rabu";\n    default -> "?";\n};\nSystem.out.println(nama);',
+      check: (r) => r.stdout.trim() === "Rabu",
+    },
+    {
+      name: "Java modern: text block dan record",
+      minVersion: 16,
+      code: 'record Titik(int x, int y) {}\nString teks = """\n    Halo\n    Dunia\n    """;\nSystem.out.print(teks);\nSystem.out.println(new Titik(1, 2));',
+      check: (r) => r.stdout === "Halo\nDunia\nTitik[x=1, y=2]\n",
+    },
+    {
+      name: "Java 25: void main() tanpa class",
+      minVersion: 25,
+      code: 'void main() {\n    IO.println("Halo dari Java 25");\n}',
+      check: (r) => r.stdout.trim() === "Halo dari Java 25",
+      detail: true,
+    },
+    {
+      name: "Java 25: method lain di luar class dan Scanner tanpa import",
+      minVersion: 25,
+      code: 'int kuadrat(int x) {\n    return x * x;\n}\n\nvoid main() {\n    Scanner input = new Scanner(System.in);\n    int n = input.nextInt();\n    System.out.println(kuadrat(n));\n}',
+      stdin: "7",
+      check: (r) => r.stdout.trim() === "49",
+      detail: true,
+    },
+    {
+      name: "Java 25: IO.readln() membaca kotak Input",
+      minVersion: 25,
+      code: 'void main() {\n    String nama = IO.readln("Nama: ");\n    IO.println("Halo, " + nama);\n}',
+      stdin: "Budi",
+      check: (r) => r.stdout.includes("Halo, Budi"),
+      detail: true,
+    },
+    {
       name: "System.exit() tidak merusak halaman",
       code: 'System.out.println("keluar");\nSystem.exit(0);',
       check: (r) => r.stdout.trim() === "keluar" && !r.error,
@@ -103,6 +144,7 @@
       btn.disabled = false;
       return;
     }
+    lines.push("Versi Java: " + (runner.javaVersion || 8));
     lines.push("Memuat Java: " + fmt(runner.timing.init) + " | Kompilasi pertama (pemanasan): " + fmt(runner.timing.warmup));
 
     let passed = 0;
@@ -112,6 +154,11 @@
       row.children[0].textContent = t.name;
       tbody.append(row);
       summary.textContent = "Menjalankan: " + t.name;
+      if (t.minVersion && (runner.javaVersion || 8) < t.minVersion) {
+        row.children[1].textContent = "– dilewati (butuh Java " + t.minVersion + ")";
+        lines.push("DILEWATI " + t.name + " (butuh Java " + t.minVersion + ")");
+        continue;
+      }
       const r = await runner.run(t.code, t.stdin || "", {});
       const good = !!t.check(r);
       if (good) passed++;
@@ -123,9 +170,10 @@
       lines.push((good ? "LULUS " : "GAGAL ") + t.name + " | compile " + fmt(tm.compile) + " | run " + fmt(tm.run) +
         (good && !t.detail ? "" : " | error=" + r.error + " | out=" + JSON.stringify(r.stdout.slice(0, 200)) + " | err=" + JSON.stringify(r.stderr.slice(0, 300))));
     }
-    summary.textContent = passed + " dari " + TESTS.length + " uji lulus. Memuat Java " + fmt(runner.timing.init) +
+    const ran = TESTS.filter((t) => !t.minVersion || (runner.javaVersion || 8) >= t.minVersion).length;
+    summary.textContent = "Java " + (runner.javaVersion || 8) + ": " + passed + " dari " + ran + " uji lulus. Memuat Java " + fmt(runner.timing.init) +
       ", kompilasi pertama " + fmt(runner.timing.warmup) + ".";
-    lines.splice(3, 0, "Hasil: " + passed + "/" + TESTS.length);
+    lines.splice(3, 0, "Hasil: " + passed + "/" + ran);
     report.value = lines.join("\n");
     btn.disabled = false;
   }
