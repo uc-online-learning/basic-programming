@@ -202,6 +202,63 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Keep editors measured correctly                                     */
+  /* CodeMirror measures the line-number column when it is created. If   */
+  /* the page is still hidden at that moment (for example inside a       */
+  /* Moodle iframe in a collapsed section or tab), the column is         */
+  /* measured as zero and the numbers overlap the code. Re-measure when  */
+  /* the editor becomes visible, changes width, or fonts finish loading. */
+  /* ------------------------------------------------------------------ */
+
+  const editorsToRefresh = new Set();
+  let refreshQueued = false;
+  function queueRefresh(cm) {
+    editorsToRefresh.add(cm);
+    if (refreshQueued) return;
+    refreshQueued = true;
+    requestAnimationFrame(() => {
+      refreshQueued = false;
+      editorsToRefresh.forEach((c) => c.refresh());
+      editorsToRefresh.clear();
+    });
+  }
+  const allEditors = [];
+  const resizeObserver = window.ResizeObserver
+    ? new ResizeObserver((entries) => {
+        entries.forEach((entry) => {
+          const width = Math.round(entry.contentRect.width);
+          const item = entry.target.__pgEditor;
+          if (item && width > 0 && width !== item.width) {
+            item.width = width;
+            queueRefresh(item.cm);
+          }
+        });
+      })
+    : null;
+  const visibilityObserver = window.IntersectionObserver
+    ? new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && entry.target.__pgEditor) queueRefresh(entry.target.__pgEditor.cm);
+        });
+      })
+    : null;
+  function refreshAll() {
+    allEditors.forEach((cm) => queueRefresh(cm));
+  }
+  window.addEventListener("load", refreshAll);
+  window.addEventListener("resize", refreshAll);
+  window.addEventListener("pageshow", refreshAll);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshAll(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(refreshAll);
+
+  function watchLayout(wrap, cm) {
+    allEditors.push(cm);
+    wrap.__pgEditor = { cm, width: 0 };
+    if (resizeObserver) resizeObserver.observe(wrap);
+    if (visibilityObserver) visibilityObserver.observe(wrap);
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Code editor (CodeMirror 5 if available, plain textarea otherwise)   */
   /* ------------------------------------------------------------------ */
 
@@ -229,6 +286,7 @@
         },
       });
       if (onChange) cm.on("change", () => onChange(cm.getValue()));
+      watchLayout(wrap, cm);
       return { getValue: () => cm.getValue(), setValue: (v) => cm.setValue(v), refresh: () => cm.refresh() };
     }
 
@@ -658,8 +716,13 @@
   /* Page boot                                                           */
   /* ------------------------------------------------------------------ */
 
+  let booted = false;
   function boot() {
-    document.body.append(statusPill);
+    if (booted) return;
+    booted = true;
+
+    const hasBlocks = document.querySelector(".py-playground, .py-predict, .py-exercise");
+    if (hasBlocks) document.body.append(statusPill);
 
     // When the page is shown inside Moodle (iframe), offer a full-screen link.
     if (window.self !== window.top) {
@@ -680,9 +743,17 @@
     }
 
     buildToc();
-    getRunner(); // start loading Python right away
+    if (hasBlocks) getRunner(); // start loading Python right away
   }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
-  else boot();
+  // Pages built from content.md (md-loader.js) call PyPlay.boot() once the
+  // content is on the page. Hand-written HTML pages boot on their own.
+  window.PyPlay = { boot };
+  function start() {
+    if (window.PYPLAY_MANUAL && !window.PYPLAY_CONTENT_READY) return;
+    boot();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
 })();
