@@ -1,6 +1,6 @@
 # Panduan Menulis Materi Interaktif
 
-Panduan ini untuk dosen yang ingin menambah atau mengubah materi di halaman interaktif Pemrograman Dasar. Materi ditulis dalam file **Markdown** (`.md`), jadi tidak perlu menulis HTML, CSS, atau JavaScript.
+Panduan ini untuk dosen yang ingin menambah atau mengubah materi di halaman interaktif Pemrograman Dasar. Materi ditulis dalam file **Markdown** (`.md`), jadi tidak perlu menulis HTML, CSS, atau JavaScript. Kode di materi adalah **Java**, dan dijalankan langsung di browser mahasiswa.
 
 ---
 
@@ -27,7 +27,7 @@ basic-programming/
 ├── template-topik/       ← contoh semua jenis blok, untuk disalin
 ├── percabangan-if/
 ├── perulangan-for/
-└── assets/               ← tampilan dan mesin Python, jangan diubah
+└── assets/               ← tampilan dan mesin Java, jangan diubah
 ```
 
 ---
@@ -50,8 +50,9 @@ Setiap `content.md` diawali blok di antara dua garis `---`:
 
 ```yaml
 ---
+language: java
 course: Pemrograman Dasar
-eyebrow: Pemrograman Dasar · Python
+eyebrow: Pemrograman Dasar · Java
 title: Perulangan dengan `for`
 lead: Satu kalimat pembuka di bawah judul.
 ---
@@ -59,6 +60,7 @@ lead: Satu kalimat pembuka di bawah judul.
 
 | Kunci | Fungsi |
 |---|---|
+| `language` | Bahasa pemrograman halaman. Tulis `language: java`. **Wajib** untuk halaman Java; tanpa baris ini, kode dijalankan sebagai Python. |
 | `title` | Judul besar halaman. Boleh memakai `kode`. |
 | `eyebrow` | Teks kecil di atas judul. |
 | `lead` | Kalimat pembuka di bawah judul. |
@@ -94,11 +96,11 @@ Tabel ditulis seperti ini:
 
 Di dalam sel tabel, gunakan `<br>` untuk pindah baris.
 
-**Kode statis** (hanya ditampilkan, tidak bisa dijalankan) ditulis dengan tiga backtick dan kata `python`:
+**Kode statis** (hanya ditampilkan, tidak bisa dijalankan) ditulis dengan tiga backtick dan kata `java`:
 
 ````
-```python
-print("Halo")
+```java
+System.out.println("Halo");
 ```
 ````
 
@@ -108,26 +110,29 @@ print("Halo")
 
 ### 5.1 Blok Coba (kode yang bisa diubah dan dijalankan)
 
-Tambahkan kata `playground` setelah `python`:
+Tambahkan kata `playground` setelah `java`:
 
 ````
-```python playground title="Jumlah 1 sampai n" stdin="10"
-n = int(input("Sampai angka berapa? "))
-print(n * (n + 1) // 2)
+```java playground title="Jumlah 1 sampai n" stdin="10"
+Scanner input = new Scanner(System.in);
+System.out.print("Sampai angka berapa? ");
+int n = input.nextInt();
+System.out.println(n * (n + 1) / 2);
 ```
 ````
 
 - `title`: judul blok (opsional).
 - `stdin`: isi awal kotak Input (opsional). Untuk beberapa baris input, pisahkan dengan `\n`, misalnya `stdin="3.6\n85"`.
-- Kotak Input muncul otomatis jika kodenya memakai `input()`.
+- Kotak Input muncul otomatis jika kodenya memakai `Scanner`. Di blok Coba, nilai input ikut ditampilkan di output seperti di terminal (`Sampai angka berapa? 10`).
 
 ### 5.2 Blok Tebak (tebak output dulu, baru jalankan)
 
 ````
 :::predict title="Hitung mundur"
-```python
-for i in range(5, 0, -1):
-    print(i)
+```java
+for (int i = 5; i > 0; i--) {
+    System.out.println(i);
+}
 ```
 Penjelasan di sini baru muncul **setelah** mahasiswa menebak dan menjalankan kode.
 Boleh beberapa paragraf, daftar, atau tabel.
@@ -137,9 +142,10 @@ Boleh beberapa paragraf, daftar, atau tabel.
 Jika tidak perlu penjelasan, cara singkatnya:
 
 ````
-```python predict title="Hitung mundur"
-for i in range(5, 0, -1):
-    print(i)
+```java predict title="Hitung mundur"
+for (int i = 5; i > 0; i--) {
+    System.out.println(i);
+}
 ```
 ````
 
@@ -149,8 +155,9 @@ for i in range(5, 0, -1):
 :::exercise id=tabungan-rina title="Tabungan Rina" require=for
 Cerita soal ditulis di sini, seperti teks biasa (boleh ada tabel contoh input/output).
 
-```python starter
-minggu = int(input("Berapa minggu? "))
+```java starter
+Scanner input = new Scanner(System.in);
+int minggu = input.nextInt();
 ```
 
 ```tests
@@ -168,13 +175,15 @@ Petunjuk untuk mahasiswa. Boleh memakai **format** seperti teks biasa.
 ```
 
 ```solution
-minggu = int(input("Berapa minggu? "))
-setoran = 10000
-total = 0
-for m in range(minggu):
-    total = total + setoran
-    setoran = setoran + 5000
-print("Total tabungan:", total)
+Scanner input = new Scanner(System.in);
+int minggu = input.nextInt();
+int setoran = 10000;
+int total = 0;
+for (int m = 1; m <= minggu; m++) {
+    total = total + setoran;
+    setoran = setoran + 5000;
+}
+System.out.println("Total tabungan: " + total);
 ```
 :::
 ````
@@ -185,13 +194,13 @@ print("Total tabungan:", total)
 |---|---|
 | `id` | Nama unik latihan di halaman itu (huruf kecil dan `-`). Browser memakainya untuk mengingat latihan yang sudah selesai, jadi **jangan diganti** setelah materi dipakai mahasiswa. |
 | `title` | Judul latihan. Juga muncul di daftar isi. |
-| `require` | Kata kunci yang wajib ada di jawaban, misalnya `require=for` atau `require=if,for`. Gunanya agar mahasiswa tidak sekadar mencetak jawabannya langsung. Opsional. |
+| `require` | Kata kunci yang wajib ada di jawaban, misalnya `require=for` atau `require=if,for`. Untuk kata kunci dengan spasi, beri tanda kutip: `require="else if"`. Gunanya agar mahasiswa tidak sekadar mencetak jawabannya langsung. Opsional. |
 
 **Bagian di dalam latihan:**
 
 | Blok | Isi |
 |---|---|
-| `python starter` | Kode awal yang muncul di editor. Boleh kosong. |
+| `java starter` | Kode awal yang muncul di editor. Boleh kosong. |
 | `tests` | Daftar uji. **Wajib.** |
 | `hint` | Petunjuk. Boleh lebih dari satu blok `hint`; akan menjadi Petunjuk 1, Petunjuk 2, dan seterusnya. Opsional. |
 | `solution` | Kode jawaban, ditampilkan di "Lihat jawaban". Opsional. |
@@ -222,7 +231,7 @@ Setiap uji diawali tanda `-` dan berisi `input` dan `output`:
 - `label: nilai tepat 70` memberi nama pada uji (opsional).
 - Program tanpa input: tulis `input: ""` atau hilangkan baris `input`.
 - Output dibandingkan **persis**, kecuali spasi di akhir baris dan baris kosong di akhir output.
-- Teks di dalam `input("...")` tidak ikut diperiksa, jadi mahasiswa boleh menulis pesan input apa saja.
+- **Semua yang dicetak program ikut diperiksa**, termasuk pesan seperti `System.out.print("Masukkan nilai: ")`. Karena itu, kode `starter` dan `solution` sebaiknya **tidak** mencetak pesan input, dan cerita soal perlu menyebut format output dengan jelas. (Saat pemeriksaan, nilai input tidak ditampilkan di output.)
 
 **Kapan output harus diberi tanda kutip?** Jika output mengandung `: ` (titik dua dan spasi), atau diawali `*`, `-`, `#`, `[`, `{`, `>`, `!`, `&`, atau `%`. Contoh: `output: "Total tabungan: 45000"` dan `output: "*"`. Jika ragu, beri tanda kutip saja, atau pakai `|`.
 
@@ -254,6 +263,15 @@ Bilah "Latihan selesai x / y" muncul otomatis di atas latihan pertama jika ada d
 :::
 ```
 
+### 5.7 Menulis kode Java di halaman ini
+
+- **Cukup tulis perintahnya.** Jika kode tidak berisi `class`, halaman otomatis membungkusnya dengan `public class Main { public static void main(String[] args) { ... } }` dan mengimpor `java.util.*`. Jadi `Scanner` bisa langsung dipakai. Baris `import` di awal kode tetap boleh ditulis.
+- **Program lengkap juga boleh.** Jika kode berisi `class` dengan method `main`, kode dijalankan apa adanya. Nama class bebas.
+- **Versi Java:** compiler yang berjalan di browser adalah **Java 8**. Fitur yang lebih baru belum bisa dipakai, misalnya `var`, `String.repeat()`, `switch` dengan tanda panah (`case 1 ->`), text block (`"""`), dan `record`.
+- **Batas waktu 5 detik.** Program yang berjalan lebih lama, misalnya karena perulangan tanpa henti, dihentikan otomatis dan mahasiswa mendapat petunjuk.
+- **Input** dibaca dengan `Scanner(System.in)` dari kotak Input atau dari `input` di blok `tests`.
+- **Pemuatan pertama** memerlukan beberapa detik, karena browser perlu mengunduh Java dan menyiapkan compiler. Setelah itu, setiap compile dan run biasanya kurang dari 2 detik.
+
 ---
 
 ## 6. Aturan penting
@@ -261,7 +279,7 @@ Bilah "Latihan selesai x / y" muncul otomatis di atas latihan pertama jika ada d
 - Baris pembuka (`:::exercise`, `:::predict`, `:::tip`, dan lainnya) dan penutup `:::` masing-masing harus **berdiri sendiri di satu baris**.
 - Blok `:::` **tidak bisa bersarang**. Misalnya, tidak bisa membuat `:::tip` di dalam `:::exercise`.
 - Di blok `tests`, gunakan **spasi**, bukan Tab, dan jaga jorokan tetap rata.
-- Kode Python harus memakai indentasi yang konsisten (4 spasi).
+- Agar mudah dibaca, isi blok `{ }` pada kode Java ditulis menjorok 4 spasi.
 - **HTML tetap boleh dipakai** untuk tata letak khusus. Contohnya diagram "anatomi" di topik percabangan dan perulangan. Salin saja dari sana jika perlu.
 
 Jika ada kesalahan format, halaman menampilkan kotak merah **"Kesalahan format materi"** yang menjelaskan masalahnya dan di mana letaknya. Bagian lain halaman tetap tampil.
@@ -298,9 +316,9 @@ Buka `content.md` di folder utama. Daftar topik ditulis di dalam blok `:::topics
 Halaman **tidak bisa** dibuka dengan klik dua kali pada `index.html`, karena browser memblokir pembacaan `content.md` dari folder lokal. Gunakan salah satu cara berikut:
 
 - **VS Code:** pasang ekstensi **Live Server**, klik kanan `index.html`, lalu pilih *Open with Live Server*. Halaman memuat ulang sendiri setiap kali Anda menyimpan.
-- **Terminal:** di folder `basic-programming`, jalankan `python -m http.server 8000`, lalu buka `http://localhost:8000/nama-topik/`.
+- Server sederhana `python -m http.server` **tidak** bisa dipakai untuk halaman Java, karena Java di browser perlu server yang bisa mengirim file sebagian-sebagian (*range request*). Live Server dan GitHub Pages bisa.
 
-Koneksi internet tetap diperlukan, karena Python dan beberapa komponen dimuat dari internet.
+Koneksi internet tetap diperlukan, karena Java dan beberapa komponen dimuat dari internet.
 
 ---
 

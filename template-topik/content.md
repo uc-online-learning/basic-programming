@@ -1,6 +1,7 @@
 ---
+language: java
 course: Pemrograman Dasar
-eyebrow: Pemrograman Dasar · Python
+eyebrow: Pemrograman Dasar · Java
 title: Judul Topik dengan `kode`
 lead: Satu kalimat pembuka yang menjelaskan apa yang dipelajari di topik ini.
 ---
@@ -21,32 +22,46 @@ lead: Satu kalimat pembuka yang menjelaskan apa yang dipelajari di topik ini.
 
 :::howto title="Cara memakai halaman ini"
 - Semua kode bisa **diubah dan dijalankan**. Tekan *▶ Jalankan* atau `Ctrl` + `Enter`.
+- Kode cukup ditulis sebagai baris-baris perintah. Halaman ini otomatis menambahkan `public class Main` dan `main(...)`, serta mengimpor `java.util.*`.
 - Pada blok *Tebak*, tulis dulu tebakan outputmu sebelum menjalankan kode.
 :::
 
 ## 1. Judul bagian pertama
 
-Paragraf biasa ditulis seperti ini. Bisa memakai **tebal**, *miring*, `kode`, dan [tautan](https://www.python.org).
+Paragraf biasa ditulis seperti ini. Bisa memakai **tebal**, *miring*, `kode`, dan [tautan](https://dev.java/learn/).
 
 Kode statis (hanya ditampilkan, tidak bisa dijalankan):
 
-```python
-print("Contoh kode statis")
+```java
+System.out.println("Contoh kode statis");
 ```
 
-Kode yang bisa diubah dan dijalankan:
+Kode yang bisa diubah dan dijalankan. Cukup tulis perintahnya:
 
-```python playground title="Contoh blok Coba"
-nama = "Python"
-print("Halo,", nama)
+```java playground title="Contoh blok Coba"
+String nama = "Java";
+System.out.println("Halo, " + nama);
 ```
 
 Blok Coba dengan input awal (pisahkan beberapa baris input dengan `\n`):
 
-```python playground title="Contoh dengan input" stdin="Budi\n20"
-nama = input("Nama: ")
-umur = int(input("Umur: "))
-print(nama, "berumur", umur, "tahun")
+```java playground title="Contoh dengan input" stdin="Budi\n20"
+Scanner input = new Scanner(System.in);
+System.out.print("Nama: ");
+String nama = input.next();
+System.out.print("Umur: ");
+int umur = input.nextInt();
+System.out.println(nama + " berumur " + umur + " tahun");
+```
+
+Program lengkap dengan class sendiri juga boleh:
+
+```java playground title="Contoh program lengkap"
+public class Salam {
+    public static void main(String[] args) {
+        System.out.println("Selamat pagi!");
+    }
+}
 ```
 
 :::tip
@@ -60,11 +75,11 @@ print(nama, "berumur", umur, "tahun")
 ## 2. Judul bagian kedua
 
 :::predict title="Contoh blok Tebak"
-```python
-x = 3
-print(x * 2)
+```java
+int x = 7;
+System.out.println(x / 2);
 ```
-Penjelasan ini baru muncul **setelah** mahasiswa menebak dan menjalankan kode. Hasilnya 6 karena 3 × 2 = 6.
+Penjelasan ini baru muncul **setelah** mahasiswa menebak dan menjalankan kode. Hasilnya 3, karena pembagian dua bilangan bulat di Java membuang sisanya.
 :::
 
 :::exercise id=contoh-latihan title="Contoh latihan" require=if
@@ -74,8 +89,9 @@ Tulis cerita soal di sini. Jelaskan input dan output dengan jelas.
 |---|---|
 | `7` | `Ganjil` |
 
-```python starter
-angka = int(input("Masukkan angka: "))
+```java starter
+Scanner input = new Scanner(System.in);
+int angka = input.nextInt();
 ```
 
 ```tests
@@ -93,11 +109,13 @@ Petunjuk untuk mahasiswa yang kesulitan.
 ```
 
 ```solution
-angka = int(input("Masukkan angka: "))
-if angka % 2 == 0:
-    print("Genap")
-else:
-    print("Ganjil")
+Scanner input = new Scanner(System.in);
+int angka = input.nextInt();
+if (angka % 2 == 0) {
+    System.out.println("Genap");
+} else {
+    System.out.println("Ganjil");
+}
 ```
 :::
 

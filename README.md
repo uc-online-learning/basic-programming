@@ -1,6 +1,6 @@
 # Pemrograman Dasar: Materi Interaktif
 
-Materi belajar mandiri Pemrograman Dasar (Python) untuk kelas daring UC Online. Mahasiswa membaca penjelasan, menjalankan contoh kode, dan mengerjakan latihan dengan pemeriksaan otomatis, langsung di browser. Latihan tidak dinilai.
+Materi belajar mandiri Pemrograman Dasar (Java) untuk kelas daring UC Online. Mahasiswa membaca penjelasan, menjalankan contoh kode, dan mengerjakan latihan dengan pemeriksaan otomatis, langsung di browser. Latihan tidak dinilai.
 
 🔗 **Situs:** https://uc-online-learning.github.io/basic-programming/
 
@@ -39,7 +39,7 @@ basic-programming/
 │   ├── index.html        ← jangan diubah
 │   └── content.md        ← isi materi
 ├── perulangan-for/
-├── assets/               ← tampilan dan mesin Python (jangan diubah)
+├── assets/               ← tampilan dan mesin Java (jangan diubah)
 └── .nojekyll             ← jangan dihapus
 ```
 
@@ -133,7 +133,8 @@ Semua perubahan tercatat di GitHub. Jika ada yang salah, versi sebelumnya bisa d
 | Kotak merah **"Kesalahan format materi"** | Ada kesalahan penulisan di `content.md`. Pesannya menyebutkan blok mana yang salah. Lihat [PANDUAN-MATERI.md](PANDUAN-MATERI.md), bagian 5.4 dan 6. |
 | **"File materi tidak bisa dibuka"** | Halaman dibuka dengan klik dua kali. Gunakan Live Server. Jika terjadi di situs, pastikan nama file tepat `content.md` dan berada di folder topik. |
 | Perubahan belum tampil di situs | Tunggu 1–2 menit, lalu tekan `Ctrl` + `F5`. Status unggahan bisa dilihat di tab **Actions** di GitHub. |
-| **"Python gagal dimuat"** | Koneksi internet lambat atau terblokir. Muat ulang halaman. |
+| **"Java gagal dimuat"** | Koneksi internet lambat atau terblokir. Muat ulang halaman. Pemuatan pertama memang memerlukan beberapa detik. |
+| **"Java berhenti merespons"** | Muat ulang halaman. Jika terjadi berulang pada kode yang sama, laporkan ke pengelola beserta kodenya. |
 | **Push** ditolak | Ada perubahan baru dari dosen lain. Jalankan `git pull` dulu, lalu `git push` lagi. |
 | Semua halaman topik tidak bisa dibuka | Kemungkinan file `.nojekyll` terhapus. Kembalikan file kosong bernama `.nojekyll` di folder utama. |
 | Topik baru tidak muncul di beranda | Periksa entri di `content.md` folder utama. Nilai `folder` harus sama persis dengan nama folder. |
@@ -142,6 +143,8 @@ Semua perubahan tercatat di GitHub. Jika ada yang salah, versi sebelumnya bisa d
 
 ## Teknologi
 
-Python berjalan di browser dengan [Pyodide](https://pyodide.org). Editor kode memakai [CodeMirror 5](https://codemirror.net/5/), Markdown dibaca dengan [marked](https://marked.js.org), dan blok tes dengan [js-yaml](https://github.com/nodeca/js-yaml). Semuanya dimuat dari jsDelivr, jadi tidak ada server atau proses build.
+Java berjalan di browser dengan [CheerpJ](https://cheerpj.com): kode di-compile oleh compiler Java 8 asli (`assets/java/tools.jar`, dari OpenJDK) lalu dijalankan oleh `assets/java/pgrunner.jar`, yang menangani input, output, dan batas waktu (lihat `assets/java/README.md`). Editor kode memakai [CodeMirror 5](https://codemirror.net/5/), Markdown dibaca dengan [marked](https://marked.js.org), dan blok tes dengan [js-yaml](https://github.com/nodeca/js-yaml). Pustaka-pustaka ini dimuat dari internet (CheerpJ dan jsDelivr), jadi tidak ada server atau proses build.
+
+**Versi Python** dari materi ini diarsipkan di branch `arsip-python` (buka repositori di GitHub, lalu pilih branch tersebut).
 
 **Pengelola:** Gentha Wibhi Miasa, UC Online
