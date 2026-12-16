@@ -139,7 +139,7 @@
     return toks;
   }
 
-  function instrument(src) {
+  function instrument(src, withLines) {
     try {
       const T = tokenize(src);
       const OPEN = { "(": ")", "{": "}", "[": "]" };
@@ -209,8 +209,10 @@
           doTails.add(stmtEnd(i + 1) + 1);
         }
       }
+      if (withLines) for (const ed of lineMarks(src, T, stmtEnd)) edits.push(ed);
       if (!edits.length) return src;
-      edits.sort((a, b) => b.pos - a.pos);
+      // Back to front; at the same spot, a replacement goes before an insertion.
+      edits.sort((a, b) => b.pos - a.pos || b.del - a.del);
       let out = src;
       for (const ed of edits) out = out.slice(0, ed.pos) + ed.text + out.slice(ed.pos + ed.del);
       return out;
@@ -218,6 +220,113 @@
       console.warn("Loop guard skipped:", e.message);
       return src;
     }
+  }
+
+
+  /* ------------------------------------------------------------------ */
+  /* Line markers                                                        */
+  /* In the browser, Java stack traces have no line numbers ("Unknown   */
+  /* Source"). Before compiling, the start of each statement line gets  */
+  /* "PgGuard.ln=N;" on the same line, so PgRunner can say which line   */
+  /* was running when an error happened. Markers are only added where a */
+  /* statement can surely start; if they still break compiling, the    */
+  /* code is compiled again without them.                                */
+  /* ------------------------------------------------------------------ */
+
+  const NO_MARK_FIRST = new Set(["else", "catch", "finally", "case", "default", "instanceof", "extends",
+    "implements", "throws", "permits", "when"]);
+  const TYPE_CHAIN = new Set([".", ",", "<", ">", "?", "[", "]", "&"]);
+
+  function lineMarks(src, T, stmtEnd) {
+    // Pair brackets.
+    const pair = new Array(T.length).fill(-1);
+    const st = [];
+    for (let i = 0; i < T.length; i++) {
+      const t = T[i].t;
+      if (t === "(" || t === "{" || t === "[") st.push(i);
+      else if (t === ")" || t === "}" || t === "]") {
+        const o = st.pop();
+        if (o === undefined) return [];
+        pair[o] = i;
+        pair[i] = o;
+      }
+    }
+    if (st.length) return [];
+
+    // Walk back over a type name like "Foo", "a.b.Foo<T>", "List<int[]>".
+    const backOverType = (j) => {
+      while (j >= 0 && (T[j].word || TYPE_CHAIN.has(T[j].t))) {
+        if (T[j].t === "new" || T[j].t === "record" || T[j].t === "throws") return j;
+        j--;
+      }
+      return j;
+    };
+    // Is the "{" at i a block of statements (true) or a class body / array initializer (false)?
+    const isBlock = (i) => {
+      const p = T[i - 1];
+      if (!p) return false;
+      if (p.t === ";" || p.t === "{" || p.t === "}" || p.t === ":") return true;
+      if (p.t === ">" && T[i - 2] && T[i - 2].t === "-" && T[i - 2].e === p.s) return true; // -> {
+      if (p.t === ")") {
+        const j = backOverType(pair[i - 1] - 1);
+        return !(j >= 0 && (T[j].t === "new" || T[j].t === "record"));
+      }
+      if (p.t === "else" || p.t === "try" || p.t === "finally" || p.t === "do" || p.t === "static") return true;
+      if (p.word) {
+        // Record compact constructor: "Titik {" right after a modifier or another member.
+        const q = T[i - 2];
+        if (q && (q.t === "{" || q.t === ";" || q.t === "}" || q.t === "public" || q.t === "private" || q.t === "protected"))
+          return true;
+      }
+      if (p.word || p.t === ">" || p.t === "]") {
+        const j = backOverType(i - 1);
+        return j >= 0 && T[j].t === "throws";
+      }
+      return false;
+    };
+
+    const lineOf = [];
+    let line = 1;
+    let pos = 0;
+    for (const tok of T) {
+      while (pos < tok.s) { if (src[pos] === "\n") line++; pos++; }
+      lineOf.push(line);
+    }
+
+    const edits = [];
+    const stack = []; // kinds of open brackets: "block", "other", "(", "["
+    const doClose = new Set();
+    for (let i = 0; i < T.length; i++) {
+      const t = T[i].t;
+      const first = i > 0 && lineOf[i] !== lineOf[i - 1];
+      if (first && stack[stack.length - 1] === "block") {
+        const p = T[i - 1].t;
+        const next = T[i + 1] ? T[i + 1].t : "";
+        const ok = (p === ";" || p === "{" || p === "}") && !doClose.has(i - 1) &&
+          T[i].word && !NO_MARK_FIRST.has(t) &&
+          !((t === "super" || t === "this") && next === "(");
+        if (ok) edits.push({ pos: T[i].s, del: 0, text: "PgGuard.ln=" + lineOf[i] + ";" });
+      }
+      // A body without braces on its own line ("if (x)\n    y = 1;"): wrap it with a marker.
+      let body = -1;
+      if ((t === "if" || t === "for" || t === "while") && T[i + 1] && T[i + 1].t === "(" && stack[stack.length - 1] === "block")
+        body = pair[i + 1] + 1;
+      else if ((t === "else" || t === "do") && stack[stack.length - 1] === "block") body = i + 1;
+      // "do x++; while (...)": no marker before that "while".
+      if (t === "do" && T[i + 1] && T[i + 1].t !== "{") doClose.add(stmtEnd(i + 1));
+      if (body > 0 && T[body] && lineOf[body] !== lineOf[body - 1] && T[body].word &&
+          T[body].t !== "if" && !NO_MARK_FIRST.has(T[body].t)) {
+        const end = stmtEnd(body);
+        edits.push({ pos: T[body].s, del: 0, text: "{PgGuard.ln=" + lineOf[body] + ";" });
+        edits.push({ pos: T[end].e, del: 0, text: "}" });
+      }
+      if (t === "{") {
+        stack.push(isBlock(i) ? "block" : "other");
+        if (T[i - 1] && T[i - 1].t === "do") doClose.add(pair[i]);
+      } else if (t === "(" || t === "[") stack.push(t);
+      else if (t === "}" || t === ")" || t === "]") stack.pop();
+    }
+    return edits;
   }
 
   /* ------------------------------------------------------------------ */
@@ -509,7 +618,9 @@
     async _compileAndRun(prep, stdin, opts, result, timing, live, outDir, strDir) {
       if (opts.onStart) opts.onStart({ className: prep.className, live });
 
-      const guarded = instrument(prep.source);
+      // Full version: loop guard + line markers. Fallbacks: loop guard only, then the code as written.
+      const guarded = instrument(prep.source, true);
+      const guardOnly = instrument(prep.source, false);
       window.cheerpOSAddStringFile(strDir + prep.className + ".java", guarded);
       window.cheerpOSAddStringFile(strDir + "pg-input.txt", (stdin || "").replace(/\r\n?/g, "\n") + ((stdin || "").endsWith("\n") || !stdin ? "" : "\n"));
 
@@ -534,7 +645,21 @@
         this._beginCapture();
         rc = await javac();
         compileOutput = this._endCapture();
-        if (rc === 0) console.warn("Loop guard caused a compile error; running without it.");
+        if (rc === 0 && guardOnly !== prep.source && guardOnly !== guarded) {
+          // The student's code is fine, so the line markers caused the error: keep the loop guard.
+          console.warn("Line markers caused a compile error; compiling without them.");
+          window.cheerpOSAddStringFile(strDir + prep.className + ".java", guardOnly);
+          this._beginCapture();
+          const rc3 = await javac();
+          this._endCapture();
+          if (rc3 !== 0) {
+            console.warn("Loop guard caused a compile error; running without it.");
+            window.cheerpOSAddStringFile(strDir + prep.className + ".java", prep.source);
+            this._beginCapture();
+            rc = await javac();
+            compileOutput = this._endCapture();
+          }
+        } else if (rc === 0) console.warn("Loop guard caused a compile error; running without it.");
       }
       timing.compile = performance.now() - t0;
       if (rc === "__hard_timeout__") return this._broken(result, timing, opts);
@@ -625,6 +750,7 @@
 
   window.PYPLAY_LANG = "java";
   window.JavaLoopGuard = instrument; // for testing
+  window.JavaPrepare = prepare; // for testing
   window.PYPLAY_RUNNER_FACTORY = (setStatus) => {
     window.JavaRunnerInstance = new JavaRunner(setStatus);
     return window.JavaRunnerInstance;

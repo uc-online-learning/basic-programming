@@ -37,7 +37,19 @@
     {
       name: "Error saat program berjalan (pembagian dengan nol)",
       code: 'int a = 10;\nint b = 0;\nSystem.out.println("sebelum");\nSystem.out.println(a / b);',
-      check: (r) => r.error && r.error.startsWith("ArithmeticException") && r.stdout.trim() === "sebelum",
+      check: (r) => r.error && r.error.startsWith("ArithmeticException") && r.stdout.trim() === "sebelum" && /Main\.java:4\)/.test(r.stderr),
+      detail: true,
+    },
+    {
+      name: "Nomor baris error di dalam perulangan",
+      code: 'int[] nilai = {80, 90, 70};\nint total = 0;\nfor (int i = 0; i <= nilai.length; i++) {\n    total += nilai[i];\n}\nSystem.out.println(total);',
+      check: (r) => r.error && r.error.startsWith("ArrayIndexOutOfBounds") && /Main\.java:4\)/.test(r.stderr),
+      detail: true,
+    },
+    {
+      name: "Nomor baris error di dalam method lain",
+      code: 'public class Main {\n    static int bagi(int a, int b) {\n        return a / b;\n    }\n\n    public static void main(String[] args) {\n        System.out.println("hasil:");\n        System.out.println(bagi(10, 0));\n    }\n}',
+      check: (r) => r.error && r.error.startsWith("ArithmeticException") && /Main\.java:3\)/.test(r.stderr),
       detail: true,
     },
     {

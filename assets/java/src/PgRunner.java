@@ -69,6 +69,7 @@ public class PgRunner {
         }
         final File classDir = new File(args[0]);
         final String className = args[1];
+        sourceFile = className + ".java";
         final File inputFile = new File(args[2]);
         final File resultDir = new File(args[3]);
         final long timeoutMs = Long.parseLong(args[4]);
@@ -303,6 +304,9 @@ public class PgRunner {
         } finally { fis.close(); }
     }
 
+    /** Name of the student's source file, for stack traces. */
+    static String sourceFile = "Main.java";
+
     static void report(Throwable t, String[] status, LimitedBuffer out, LimitedBuffer err) {
         if (t instanceof OutputLimitError || out.full || err.full) { status[0] = "outputlimit"; return; }
         if (t instanceof ExitRequested) { status[0] = "exit|" + ((ExitRequested) t).code; return; }
@@ -314,11 +318,20 @@ public class PgRunner {
         status[0] = "exception|" + name + "|" + msg.replace('\n', ' ');
         StringBuilder sb = new StringBuilder();
         sb.append("Exception in thread \"main\" ").append(t.toString()).append('\n');
+        boolean first = true;
         for (StackTraceElement e : t.getStackTrace()) {
             String c = e.getClassName();
             if (c.startsWith("PgRunner") || c.startsWith("PgGuard") || c.startsWith("sun.") || c.startsWith("jdk.internal.")
                     || c.startsWith("java.") || c.startsWith("javax.")) continue;
-            sb.append("\tat ").append(e.toString()).append('\n');
+            if (e.getLineNumber() > 0) {
+                sb.append("\tat ").append(e.toString()).append('\n');
+            } else {
+                // No line numbers in the browser: use the line marker for the frame where the error happened.
+                sb.append("\tat ").append(c).append('.').append(e.getMethodName()).append('(').append(sourceFile);
+                if (first && PgGuard.ln > 0) sb.append(':').append(PgGuard.ln);
+                sb.append(")\n");
+            }
+            first = false;
         }
         try {
             // System.err is the error buffer (checks) or the red live console (interactive).

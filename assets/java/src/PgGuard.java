@@ -16,6 +16,12 @@ public final class PgGuard {
     /** When the program started waiting for input, or 0 when it is not waiting. */
     static volatile long waitStart = 0;
     static volatile String stopFile = null;
+    /**
+     * Line of student code that ran last. java-runner.js puts "PgGuard.ln=N;"
+     * at the start of each statement line, because stack traces in the browser
+     * have no line numbers.
+     */
+    public static int ln = 0;
     private static int counter = 0;
     private static long lastPause = 0;
 
@@ -43,6 +49,7 @@ public final class PgGuard {
 
     static void start(long timeoutMs) {
         counter = 0;
+        ln = 0;
         waitStart = 0;
         lastPause = System.currentTimeMillis();
         deadline = lastPause + timeoutMs;
