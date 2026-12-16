@@ -1,13 +1,14 @@
 ---
+language: java
 course: Pemrograman Dasar
-eyebrow: Pemrograman Dasar · Python
+eyebrow: Pemrograman Dasar · Java
 title: Perulangan dengan `for`
 lead: Membuat komputer mengerjakan hal yang sama berulang kali, tanpa menulis kode yang sama berulang kali.
-footer: Pemrograman Dasar · Materi belajar mandiri, tidak dinilai. Kode dijalankan di browsermu dengan Pyodide.
+footer: Pemrograman Dasar · Materi belajar mandiri, tidak dinilai. Kode Java dijalankan di browsermu dengan CheerpJ.
 ---
 
 :::goals title="Setelah mempelajari halaman ini, kamu dapat:"
-- menulis perulangan `for` dengan `range()` dalam tiga bentuknya,
+- menulis perulangan `for` dan menjelaskan tiga bagian di kepalanya,
 - menggunakan variabel akumulator untuk menjumlahkan atau menghitung sesuatu di dalam perulangan,
 - menggabungkan `for` dengan `if` untuk menyelesaikan soal cerita.
 :::
@@ -15,92 +16,104 @@ footer: Pemrograman Dasar · Materi belajar mandiri, tidak dinilai. Kode dijalan
 :::howto title="Cara memakai halaman ini"
 - Semua kode di halaman ini bisa **diubah dan dijalankan**. Tekan *▶ Jalankan* atau `Ctrl` + `Enter`.
 - Jangan takut merusak kode. Tombol *↺ Reset* selalu mengembalikan kode awal.
+- Kode cukup ditulis sebagai baris-baris perintah. Halaman ini otomatis menambahkan `public class Main` dan `main(...)`, serta mengimpor `java.util.*`.
 - Pada blok *Tebak*, tulis dulu tebakan outputmu sebelum menjalankan kode. Menebak dulu membuatmu benar-benar membaca kode.
-- Python berjalan langsung di browsermu. Saat pertama kali dibuka, Python perlu dimuat beberapa detik (lihat penanda di pojok kanan bawah).
+- Program yang berjalan lebih dari 5 detik, misalnya karena perulangannya tidak pernah berhenti, dihentikan otomatis.
 :::
 
 ## 1. Mengapa perlu perulangan?
 
 Bayangkan kamu diminta mencetak "Selamat pagi!" sebanyak 5 kali. Tanpa perulangan, kodenya seperti ini:
 
-```python playground title="Tanpa perulangan"
-print("Selamat pagi!")
-print("Selamat pagi!")
-print("Selamat pagi!")
-print("Selamat pagi!")
-print("Selamat pagi!")
+```java playground title="Tanpa perulangan"
+System.out.println("Selamat pagi!");
+System.out.println("Selamat pagi!");
+System.out.println("Selamat pagi!");
+System.out.println("Selamat pagi!");
+System.out.println("Selamat pagi!");
 ```
 
-Bagaimana kalau 100 kali? Atau sebanyak angka yang dimasukkan pengguna? Menyalin baris yang sama tidak lagi masuk akal. Dengan `for`, kodenya cukup dua baris:
+Bagaimana kalau 100 kali? Atau sebanyak angka yang dimasukkan pengguna? Menyalin baris yang sama tidak lagi masuk akal. Dengan `for`, kodenya cukup tiga baris:
 
-```python playground title="Dengan perulangan for"
-for i in range(5):
-    print("Selamat pagi!")
+```java playground title="Dengan perulangan for"
+for (int i = 0; i < 5; i++) {
+    System.out.println("Selamat pagi!");
+}
 ```
 
 :::tip
-**Coba sendiri:** ubah angka `5` menjadi `100`, lalu jalankan lagi. Kemudian ubah isi `print` menjadi `print("Selamat pagi ke-", i)`. Apa yang kamu perhatikan tentang nilai `i`?
+**Coba sendiri:** ubah angka `5` menjadi `100`, lalu jalankan lagi. Kemudian ubah isi `println` menjadi `System.out.println("Selamat pagi ke-" + i);`. Apa yang kamu perhatikan tentang nilai `i`?
 :::
 
 ## 2. Anatomi perulangan `for`
 
 <div class="anatomy">
-  <div class="line"><span class="part p1">for i in</span> <span class="part p2">range(5)</span><span class="part p3">:</span></div>
-  <div class="line"><span class="part p4">    print(i)</span></div>
+  <div class="line"><span class="part p1">for</span> (<span class="part p2">int i = 0</span>; <span class="part p3">i &lt; 5</span>; <span class="part p4">i++</span>) {</div>
+  <div class="line">    System.out.println(i);</div>
+  <div class="line">}</div>
   <ul class="legend">
-    <li style="--c:#1d5c8f"><strong><code>for i in</code></strong>: <code>i</code> adalah variabel yang berganti nilai di setiap putaran. Namanya bebas, misalnya <code>angka</code> atau <code>minggu</code>.</li>
-    <li style="--c:#c2741a"><strong><code>range(5)</code></strong>: deret nilai yang akan dilalui, yaitu 0, 1, 2, 3, 4.</li>
-    <li style="--c:#1f7a4d"><strong>Titik dua <code>:</code></strong> wajib ada di akhir baris <code>for</code>.</li>
-    <li style="--c:#8a3fa0"><strong>Badan perulangan</strong>: semua baris yang menjorok ke dalam (4 spasi) akan diulang.</li>
+    <li style="--c:#1d5c8f"><strong><code>for</code></strong>: kata kunci perulangan. Kepalanya berisi tiga bagian di dalam tanda kurung, dipisahkan titik koma.</li>
+    <li style="--c:#c2741a"><strong>Inisialisasi <code>int i = 0</code></strong>: dijalankan <strong>sekali</strong> di awal. Membuat variabel penghitung.</li>
+    <li style="--c:#1f7a4d"><strong>Kondisi <code>i &lt; 5</code></strong>: diperiksa <strong>sebelum setiap putaran</strong>. Selama benar, badan perulangan dijalankan.</li>
+    <li style="--c:#8a3fa0"><strong>Perubahan <code>i++</code></strong>: dijalankan <strong>setelah setiap putaran</strong>. <code>i++</code> artinya <code>i = i + 1</code>.</li>
   </ul>
 </div>
 
-Perhatikan indentasi. Baris yang menjorok ikut diulang, sedangkan baris yang tidak menjorok dijalankan *setelah* perulangan selesai.
+Semua perintah di dalam kurung kurawal `{ }` adalah **badan perulangan** dan diulang di setiap putaran. Perintah setelah `}` dijalankan *setelah* perulangan selesai.
 
 :::predict title="Di dalam atau di luar perulangan?"
-```python
-for i in range(3):
-    print("Halo")
-print("Selesai")
+```java
+for (int i = 0; i < 3; i++) {
+    System.out.println("Halo");
+}
+System.out.println("Selesai");
 ```
-`print("Halo")` menjorok ke dalam, jadi diulang 3 kali. `print("Selesai")` tidak menjorok, jadi hanya dijalankan sekali setelah perulangan selesai.
+`System.out.println("Halo")` berada di dalam kurung kurawal, jadi diulang 3 kali (untuk `i` = 0, 1, 2). `System.out.println("Selesai")` berada setelah `}`, jadi hanya dijalankan sekali setelah perulangan selesai.
 :::
 
-## 3. Tiga bentuk `range()`
+## 3. Mengatur awal, akhir, dan langkah
 
-| Bentuk | Arti | Contoh | Menghasilkan |
-|---|---|---|---|
-| `range(stop)` | dari 0 sampai sebelum *stop* | `range(5)` | 0, 1, 2, 3, 4 |
-| `range(start, stop)` | dari *start* sampai sebelum *stop* | `range(1, 6)` | 1, 2, 3, 4, 5 |
-| `range(start, stop, step)` | dari *start*, bertambah *step*, sampai sebelum *stop* | `range(0, 10, 2)` | 0, 2, 4, 6, 8 |
+Dengan mengubah tiga bagian di kepala `for`, kita bisa menghitung dari mana saja, sampai mana saja, dengan langkah berapa saja.
 
-Satu aturan yang sering terlupa: **nilai *stop* tidak pernah ikut**. Untuk menghitung 1 sampai 10, tulis `range(1, 11)`.
+| Kepala `for` | Nilai `i` yang dilalui |
+|---|---|
+| `for (int i = 0; i < 5; i++)` | 0, 1, 2, 3, 4 |
+| `for (int i = 1; i <= 5; i++)` | 1, 2, 3, 4, 5 |
+| `for (int i = 0; i < 10; i += 2)` | 0, 2, 4, 6, 8 |
+| `for (int i = 5; i > 0; i--)` | 5, 4, 3, 2, 1 |
 
-```python playground title="Eksperimen dengan range()"
-# list(...) dipakai agar isi range terlihat sekaligus
-print(list(range(5)))
-print(list(range(1, 6)))
-print(list(range(0, 10, 2)))
+Perhatikan bedanya `<` dan `<=`. Untuk menghitung 1 sampai 10, tulis `i = 1; i <= 10` atau `i = 1; i < 11`.
 
-# Ubah angka-angka di bawah ini dan lihat hasilnya
-print(list(range(3, 8)))
+```java playground title="Eksperimen dengan kepala for"
+// Ubah angka-angka di kepala for dan lihat hasilnya
+for (int i = 1; i <= 5; i++) {
+    System.out.print(i + " ");
+}
+System.out.println();
+
+for (int i = 0; i < 10; i += 2) {
+    System.out.print(i + " ");
+}
+System.out.println();
 ```
 
 :::predict title="Langkah 3"
-```python
-for i in range(2, 11, 3):
-    print(i)
+```java
+for (int i = 2; i < 11; i += 3) {
+    System.out.println(i);
+}
 ```
-Mulai dari 2, lalu bertambah 3: 2, 5, 8. Langkah berikutnya adalah 11, tetapi 11 adalah nilai *stop*, jadi tidak ikut.
+Mulai dari 2, lalu bertambah 3: 2, 5, 8. Langkah berikutnya adalah 11, tetapi kondisi `11 < 11` salah, jadi perulangan berhenti dan 11 tidak dicetak.
 :::
 
 :::predict title="Hitung mundur"
-```python
-for i in range(5, 0, -1):
-    print(i)
-print("Mulai!")
+```java
+for (int i = 5; i > 0; i--) {
+    System.out.println(i);
+}
+System.out.println("Mulai!");
 ```
-Dengan *step* negatif, nilainya berkurang: 5, 4, 3, 2, 1. Nilai 0 adalah *stop*, jadi tidak dicetak.
+`i--` artinya `i = i - 1`, jadi nilainya berkurang: 5, 4, 3, 2, 1. Saat `i` menjadi 0, kondisi `0 > 0` salah, jadi 0 tidak dicetak.
 :::
 
 ## 4. Akumulator: menjumlahkan di dalam perulangan
@@ -112,11 +125,12 @@ Banyak soal meminta kita menjumlahkan atau menghitung sesuatu. Polanya selalu sa
 3. Cetak hasilnya **setelah** perulangan selesai.
 
 :::predict title="Berapa nilai total?"
-```python
-total = 0
-for angka in range(1, 5):
-    total = total + angka
-print(total)
+```java
+int total = 0;
+for (int angka = 1; angka < 5; angka++) {
+    total = total + angka;
+}
+System.out.println(total);
 ```
 Telusuri setiap putaran:
 
@@ -127,80 +141,107 @@ Telusuri setiap putaran:
 | 3 | 3 | 3 + 3 = 6 |
 | 4 | 4 | 6 + 4 = 10 |
 
-`range(1, 5)` berhenti sebelum 5, jadi hasilnya 10, bukan 15.
+Kondisinya `angka < 5`, jadi perulangan berhenti sebelum 5. Hasilnya 10, bukan 15.
 :::
 
-Program di bawah meminta input dari pengguna. Isi kotak *Input* dengan angka lain, lalu jalankan ulang.
+Program di bawah membaca input dengan `Scanner`. Isi kotak *Input* dengan angka lain, lalu jalankan ulang.
 
-```python playground title="Jumlah 1 sampai n" stdin="10"
-n = int(input("Sampai angka berapa? "))
-total = 0
-for i in range(1, n + 1):
-    total = total + i
-print("Jumlah 1 sampai", n, "adalah", total)
+```java playground title="Jumlah 1 sampai n" stdin="10"
+Scanner input = new Scanner(System.in);
+System.out.print("Sampai angka berapa? ");
+int n = input.nextInt();
+
+int total = 0;
+for (int i = 1; i <= n; i++) {
+    total = total + i;
+}
+System.out.println("Jumlah 1 sampai " + n + " adalah " + total);
 ```
 
 :::tip
-**Mengapa `int(input())`?** `input()` selalu menghasilkan teks. Teks `"10"` tidak bisa dipakai di `range()` atau dijumlahkan, jadi kita ubah dulu menjadi bilangan bulat dengan `int()`.
+**Cara singkat:** `total = total + i;` bisa ditulis `total += i;`. Keduanya sama persis.
 :::
 
 ## 5. Perulangan pada teks dan daftar
 
-`for` tidak hanya untuk angka. Perulangan bisa melewati setiap huruf dalam teks, atau setiap isi dalam daftar (list).
+Perulangan juga bisa dipakai untuk memeriksa setiap huruf dalam teks. `kata.length()` adalah panjang teks, dan `kata.charAt(i)` adalah huruf pada posisi `i`. Posisi pertama adalah 0.
 
-```python playground title="Melewati huruf dan isi daftar"
-for huruf in "Python":
-    print(huruf)
+```java playground title="Melewati huruf dan isi daftar"
+String kata = "Java";
+for (int i = 0; i < kata.length(); i++) {
+    System.out.println("Huruf ke-" + i + ": " + kata.charAt(i));
+}
 
-daftar_menu = ["nasi goreng", "mie ayam", "soto"]
-for menu in daftar_menu:
-    print("Menu hari ini:", menu)
+// Untuk melewati setiap isi array, ada bentuk for yang lebih ringkas
+String[] daftarMenu = {"nasi goreng", "mie ayam", "soto"};
+for (String menu : daftarMenu) {
+    System.out.println("Menu hari ini: " + menu);
+}
 ```
 
 ### Menggabungkan `for` dan `if`
 
 Di setiap putaran, kita bisa memeriksa sebuah kondisi. Contoh: menghitung bilangan genap dari 1 sampai 20.
 
-```python playground title="Menghitung bilangan genap"
-banyak_genap = 0
-for angka in range(1, 21):
-    if angka % 2 == 0:
-        banyak_genap = banyak_genap + 1
-print("Banyak bilangan genap:", banyak_genap)
+```java playground title="Menghitung bilangan genap"
+int banyakGenap = 0;
+for (int angka = 1; angka <= 20; angka++) {
+    if (angka % 2 == 0) {
+        banyakGenap++;
+    }
+}
+System.out.println("Banyak bilangan genap: " + banyakGenap);
 ```
 
 :::predict title="Berapa huruf a?"
-```python
-jumlah = 0
-for huruf in "banana":
-    if huruf == "a":
-        jumlah += 1
-print(jumlah)
+```java
+String kata = "banana";
+int jumlah = 0;
+for (int i = 0; i < kata.length(); i++) {
+    if (kata.charAt(i) == 'a') {
+        jumlah++;
+    }
+}
+System.out.println(jumlah);
 ```
-Perulangan memeriksa setiap huruf: b, a, n, a, n, a. Huruf "a" muncul 3 kali, jadi `jumlah` bernilai 3. `jumlah += 1` adalah cara singkat menulis `jumlah = jumlah + 1`.
+Perulangan memeriksa setiap huruf: b, a, n, a, n, a. Huruf `'a'` muncul 3 kali, jadi `jumlah` bernilai 3. Perhatikan tanda kutip tunggal: `'a'` adalah satu karakter (`char`), dan karakter boleh dibandingkan dengan `==`.
 :::
 
 ## 6. Kesalahan yang sering terjadi
 
 | Kesalahan | Contoh | Perbaikan |
 |---|---|---|
-| Lupa titik dua | `for i in range(5)` | `for i in range(5):` |
-| Badan perulangan tidak menjorok | baris `print` sejajar dengan `for` | beri 4 spasi di awal baris |
-| Lupa bahwa *stop* tidak ikut | `range(1, 10)` untuk 1 sampai 10 | `range(1, 11)` |
-| `print` hasil di dalam perulangan | total tercetak berkali-kali | pindahkan `print` ke luar perulangan |
-| Akumulator dibuat di dalam perulangan | `total = 0` di dalam `for` | buat `total = 0` sebelum `for` |
+| Koma di kepala `for` | `for (int i = 0, i < 5, i++)` | pisahkan dengan titik koma: `for (int i = 0; i < 5; i++)` |
+| Titik koma setelah kepala `for` | `for (int i = 0; i < 5; i++);` | hapus titik koma sebelum `{` |
+| Salah batas akhir | `i < 10` untuk 1 sampai 10 | `i <= 10` |
+| Mencetak hasil di dalam perulangan | total tercetak berkali-kali | pindahkan `println` ke luar `}` |
+| Akumulator dibuat di dalam perulangan | `int total = 0;` di dalam `for` | buat `int total = 0;` sebelum `for` |
+| Perulangan tidak pernah berhenti | `for (int i = 0; i < 5; i--)` | pastikan `i` bergerak menuju batasnya |
+
+:::predict title="Titik koma yang menjebak"
+```java
+int jumlah = 0;
+for (int i = 0; i < 5; i++); {
+    jumlah++;
+}
+System.out.println(jumlah);
+```
+Hasilnya `1`, bukan `5`. Titik koma setelah kepala `for` dianggap Java sebagai badan perulangan yang kosong. Perulangan itu berputar 5 kali tanpa melakukan apa-apa, lalu blok `{ jumlah++; }` dijalankan **sekali** sebagai blok biasa.
+:::
 
 :::exercise id=perbaiki-jumlah title="Perbaiki kode" require=for
 Program di bawah seharusnya membaca angka `n`, lalu mencetak jumlah 1 sampai `n` **satu kali saja**. Ada **empat** kesalahan di dalamnya. Temukan dan perbaiki semuanya.
 
 Contoh: jika input `5`, output harus `Jumlah: 15`.
 
-```python starter
-n = int(input())
-total = 0
-for i in range(1, n)
-total = total + i
-    print("Jumlah:", total)
+```java starter
+Scanner input = new Scanner(System.in);
+int n = input.nextInt();
+int total = 0
+for (int i = 1, i < n, i++) {
+    total = total + i;
+    System.out.println("Jumlah: " + total);
+}
 ```
 
 ```tests
@@ -214,15 +255,17 @@ total = total + i
 ```
 
 ```hint
-Jalankan dulu kodenya dan baca pesan errornya. Setelah satu error diperbaiki, jalankan lagi untuk menemukan error berikutnya. Dua kesalahan terakhir tidak memunculkan error, tetapi hasilnya salah: periksa batas `range` dan posisi `print`.
+Jalankan dulu kodenya dan baca pesan errornya. Setelah satu error diperbaiki, jalankan lagi untuk menemukan error berikutnya. Dua kesalahan terakhir tidak memunculkan error, tetapi hasilnya salah: periksa batas akhir perulangan dan posisi `println`.
 ```
 
 ```solution
-n = int(input())
-total = 0
-for i in range(1, n + 1):
-    total = total + i
-print("Jumlah:", total)
+Scanner input = new Scanner(System.in);
+int n = input.nextInt();
+int total = 0;
+for (int i = 1; i <= n; i++) {
+    total = total + i;
+}
+System.out.println("Jumlah: " + total);
 ```
 :::
 
@@ -231,7 +274,7 @@ print("Jumlah:", total)
 Baca setiap cerita dengan teliti. Sebelum menulis kode, tanyakan pada dirimu: *apa inputnya, apa yang diulang, dan apa outputnya?*
 
 :::tip
-**Tentang pemeriksaan:** tombol *✓ Cek Jawaban* menjalankan programmu dengan beberapa input dan membandingkan outputnya. Teks di dalam `input("...")` bebas dan tidak ikut diperiksa, tetapi **format output harus persis** seperti contoh. Latihan ini tidak dinilai, jadi coba sebanyak yang kamu perlukan.
+**Tentang pemeriksaan:** tombol *✓ Cek Jawaban* menjalankan programmu dengan beberapa input dan membandingkan outputnya. Teks yang kamu cetak sebelum membaca input (misalnya `"Masukkan angka: "`) ikut diperiksa, jadi **cetak hanya output yang diminta**, persis seperti contoh. Latihan ini tidak dinilai, jadi coba sebanyak yang kamu perlukan.
 :::
 
 :::progress
@@ -244,9 +287,10 @@ Bu Sari, guru kelas 3 SD, ingin mencetak tabel perkalian untuk murid-muridnya. I
 |---|---|
 | `3` | `3 x 1 = 3`<br>`3 x 2 = 6`<br>…<br>`3 x 10 = 30` |
 
-```python starter
-angka = int(input("Masukkan angka: "))
-# Tulis perulanganmu di bawah ini
+```java starter
+Scanner input = new Scanner(System.in);
+int angka = input.nextInt();
+// Tulis perulanganmu di bawah ini
 ```
 
 ```tests
@@ -290,13 +334,15 @@ angka = int(input("Masukkan angka: "))
 ```
 
 ```hint
-Yang berubah di setiap baris hanyalah pengalinya, dari 1 sampai 10. Gunakan `range(1, 11)`. Untuk mencetak teks dan angka sekaligus, f-string sangat membantu: `print(f"{angka} x {i} = {angka * i}")`.
+Yang berubah di setiap baris hanyalah pengalinya, dari 1 sampai 10. Untuk menggabungkan teks dan angka, gunakan `+`. Beri tanda kurung pada perkaliannya: `angka + " x " + i + " = " + (angka * i)`.
 ```
 
 ```solution
-angka = int(input("Masukkan angka: "))
-for i in range(1, 11):
-    print(f"{angka} x {i} = {angka * i}")
+Scanner input = new Scanner(System.in);
+int angka = input.nextInt();
+for (int i = 1; i <= 10; i++) {
+    System.out.println(angka + " x " + i + " = " + (angka * i));
+}
 ```
 :::
 
@@ -309,8 +355,9 @@ Buat program yang membaca jumlah minggu, lalu mencetak total tabungan Rina setel
 |---|---|---|
 | `3` | `Total tabungan: 45000` | 10000 + 15000 + 20000 |
 
-```python starter
-minggu = int(input("Berapa minggu? "))
+```java starter
+Scanner input = new Scanner(System.in);
+int minggu = input.nextInt();
 ```
 
 ```tests
@@ -328,13 +375,15 @@ Ada dua nilai yang berubah: *setoran minggu ini* (naik 5000 setiap putaran) dan 
 ```
 
 ```solution
-minggu = int(input("Berapa minggu? "))
-setoran = 10000
-total = 0
-for m in range(minggu):
-    total = total + setoran
-    setoran = setoran + 5000
-print("Total tabungan:", total)
+Scanner input = new Scanner(System.in);
+int minggu = input.nextInt();
+int setoran = 10000;
+int total = 0;
+for (int m = 1; m <= minggu; m++) {
+    total = total + setoran;
+    setoran = setoran + 5000;
+}
+System.out.println("Total tabungan: " + total);
 ```
 :::
 
@@ -345,8 +394,9 @@ Dimas sedang membuat hiasan teks untuk spanduk acara kampus. Ia ingin segitiga d
 |---|---|
 | `3` | `*`<br>`**`<br>`***` |
 
-```python starter
-tinggi = int(input("Tinggi segitiga: "))
+```java starter
+Scanner input = new Scanner(System.in);
+int tinggi = input.nextInt();
 ```
 
 ```tests
@@ -368,13 +418,18 @@ tinggi = int(input("Tinggi segitiga: "))
 ```
 
 ```hint
-Di Python, teks bisa dikalikan dengan angka: `"*" * 3` menghasilkan `***`. Coba di blok Coba mana pun di atas.
+Gunakan dua perulangan bersarang. Perulangan luar menghitung baris (1 sampai `tinggi`). Perulangan dalam mencetak bintang sebanyak nomor barisnya dengan `System.out.print("*")`, lalu pindah baris dengan `System.out.println()`.
 ```
 
 ```solution
-tinggi = int(input("Tinggi segitiga: "))
-for baris in range(1, tinggi + 1):
-    print("*" * baris)
+Scanner input = new Scanner(System.in);
+int tinggi = input.nextInt();
+for (int baris = 1; baris <= tinggi; baris++) {
+    for (int b = 1; b <= baris; b++) {
+        System.out.print("*");
+    }
+    System.out.println();
+}
 ```
 :::
 
@@ -387,8 +442,9 @@ Pak Budi selesai memeriksa ujian. Mahasiswa dinyatakan **lulus jika nilainya 70 
 
 Baris pertama input (`4`) adalah banyaknya mahasiswa, bukan nilai.
 
-```python starter
-banyak = int(input("Banyak mahasiswa: "))
+```java starter
+Scanner input = new Scanner(System.in);
+int banyak = input.nextInt();
 ```
 
 ```tests
@@ -420,27 +476,31 @@ banyak = int(input("Banyak mahasiswa: "))
 ```
 
 ```hint
-`input()` untuk nilai harus berada **di dalam** perulangan, karena ada satu nilai untuk setiap mahasiswa. Perhatikan juga kata "70 atau lebih": operator mana yang tepat, `>` atau `>=`?
+`input.nextInt()` untuk nilai harus berada **di dalam** perulangan, karena ada satu nilai untuk setiap mahasiswa. Perhatikan juga kata "70 atau lebih": operator mana yang tepat, `>` atau `>=`?
 ```
 
 ```solution
-banyak = int(input("Banyak mahasiswa: "))
-lulus = 0
-for i in range(banyak):
-    nilai = int(input(f"Nilai mahasiswa ke-{i + 1}: "))
-    if nilai >= 70:
-        lulus = lulus + 1
-print("Lulus:", lulus)
-print("Tidak lulus:", banyak - lulus)
+Scanner input = new Scanner(System.in);
+int banyak = input.nextInt();
+int lulus = 0;
+for (int i = 0; i < banyak; i++) {
+    int nilai = input.nextInt();
+    if (nilai >= 70) {
+        lulus++;
+    }
+}
+System.out.println("Lulus: " + lulus);
+System.out.println("Tidak lulus: " + (banyak - lulus));
 ```
 :::
 
 ## Ringkasan
 
-- `for variabel in range(...):` mengulang badan perulangan untuk setiap nilai dalam deret.
-- `range(stop)`, `range(start, stop)`, dan `range(start, stop, step)`. Nilai *stop* tidak pernah ikut.
-- Baris yang menjorok ke dalam diulang. Baris yang tidak menjorok dijalankan setelah perulangan selesai.
+- `for (inisialisasi; kondisi; perubahan) { ... }` mengulang badan perulangan selama kondisinya benar.
+- Inisialisasi dijalankan sekali, kondisi diperiksa sebelum setiap putaran, dan perubahan dijalankan setelah setiap putaran.
+- Perhatikan batas akhir: `i < 10` berhenti di 9, `i <= 10` berhenti di 10.
 - Pola akumulator: siapkan sebelum perulangan, ubah di dalam, cetak setelahnya.
-- `for` juga bisa melewati setiap huruf dalam teks dan setiap isi list.
+- `kata.length()` dan `kata.charAt(i)` dipakai untuk melewati setiap huruf. `for (String x : array)` melewati setiap isi array.
+- Jangan menulis titik koma tepat setelah kepala `for (...)`.
 
 Topik sebelumnya: [Percabangan dengan if](../percabangan-if/).
