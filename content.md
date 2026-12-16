@@ -1,7 +1,7 @@
 ---
-eyebrow: Python · Belajar mandiri
+eyebrow: Java · Belajar mandiri
 title: Pemrograman Dasar
-lead: "Materi interaktif: baca penjelasan, jalankan contoh kode, dan kerjakan latihan langsung di browser. Tidak perlu memasang Python."
+lead: "Materi interaktif: baca penjelasan, jalankan contoh kode Java, dan kerjakan latihan langsung di browser. Tidak perlu memasang Java."
 course: Materi Interaktif
 footer: Materi ini tidak dinilai. Latihan yang sudah kamu selesaikan diingat oleh browsermu.
 ---
@@ -9,9 +9,9 @@ footer: Materi ini tidak dinilai. Latihan yang sudah kamu selesaikan diingat ole
 :::topics
 - folder: percabangan-if
   title: Percabangan dengan if
-  desc: operator perbandingan, if/elif/else, and/or/not, soal cerita
+  desc: operator perbandingan, if/else if/else, &&, ||, membandingkan String, soal cerita
 - folder: perulangan-for
   title: Perulangan dengan for
-  desc: range(), akumulator, for + if, soal cerita
+  desc: kepala for, akumulator, charAt, for + if, soal cerita
 - title: Topik berikutnya
 :::

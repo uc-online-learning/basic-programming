@@ -1,24 +1,19 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+  <!-- Halaman beranda mata kuliah. Isinya ada di content.md. -->
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pemrograman Dasar — Materi Interaktif</title>
+  <title>Memuat materi…</title>
   <link rel="stylesheet" href="assets/css/course.css">
+  <script src="https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.1/dist/js-yaml.min.js" defer></script>
+  <script src="assets/js/md-loader.js" defer></script>
+  <script src="assets/js/playground.js" defer></script>
 </head>
 <body>
-<main>
-  <p class="eyebrow">Python · Belajar mandiri</p>
-  <h1>Pemrograman Dasar</h1>
-  <p class="lead">Materi interaktif: baca penjelasan, jalankan contoh kode, dan kerjakan latihan langsung di browser. Tidak perlu memasang Python.</p>
-
-  <ul class="topic-list">
-    <li><a href="percabangan-if/"><span class="t-num">Topik</span><span class="t-name">Percabangan dengan if</span>operator perbandingan, if/elif/else, and/or/not, soal cerita</a></li>
-    <li><a href="perulangan-for/"><span class="t-num">Topik</span><span class="t-name">Perulangan dengan for</span>range(), akumulator, for + if, soal cerita</a></li>
-    <li class="soon"><span class="t-num">Segera</span><span class="t-name">Topik berikutnya</span></li>
-  </ul>
-
-  <footer class="page-foot">Materi ini tidak dinilai. Latihan yang sudah kamu selesaikan diingat oleh browsermu.</footer>
+<main data-src="content.md">
+  <p class="loading-msg">Memuat materi…</p>
 </main>
 </body>
 </html>
