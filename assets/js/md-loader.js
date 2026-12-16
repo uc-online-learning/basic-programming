@@ -14,6 +14,18 @@
   // Tell playground.js to wait until the content is on the page.
   window.PYPLAY_MANUAL = true;
 
+  const ASSET_BASE = new URL("../", document.currentScript.src).href; // .../assets/
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error(src));
+      document.head.append(s);
+    });
+  }
+
   /* ------------------------------------------------------------------ */
   /* Small helpers                                                       */
   /* ------------------------------------------------------------------ */
@@ -71,6 +83,7 @@
   /* ------------------------------------------------------------------ */
 
   const FENCE_OPEN = /^(\s{0,3})(`{3,}|~{3,})\s*(.*)$/;
+  const CODE_LANGS = ["python", "java"];
 
   function isFenceClose(line, marker) {
     const t = line.trim();
@@ -108,8 +121,8 @@
 
   function buildPredict(inner, attrs) {
     const { fences, rest } = splitFences(inner);
-    const codeFence = fences.find((f) => f.lang === "python") || fences[0];
-    if (!codeFence) return authorError("blok <code>:::predict</code> belum berisi kode Python.");
+    const codeFence = fences.find((f) => CODE_LANGS.includes(f.lang)) || fences[0];
+    if (!codeFence) return authorError("blok <code>:::predict</code> belum berisi kode.");
     const node = el("div", { class: "py-predict", "data-title": attrs.title, "data-stdin": attrs.stdin });
     const ta = document.createElement("textarea");
     ta.textContent = codeFence.text;
@@ -135,10 +148,10 @@
   function buildExercise(inner, attrs, index) {
     const where = "latihan \"" + (attrs.title || attrs.id || "ke-" + (index + 1)) + "\"";
     const { fences, rest } = splitFences(inner);
-    const starter = fences.find((f) => f.lang === "python" && (f.words.includes("starter") || f.words.length === 0));
+    const starter = fences.find((f) => CODE_LANGS.includes(f.lang) && (f.words.includes("starter") || f.words.length === 0));
     const testsFence = fences.find((f) => f.lang === "tests");
     const hints = fences.filter((f) => f.lang === "hint" || f.lang === "petunjuk");
-    const solution = fences.find((f) => f.lang === "solution" || f.lang === "jawaban" || (f.lang === "python" && f.words.includes("solution")));
+    const solution = fences.find((f) => f.lang === "solution" || f.lang === "jawaban" || (CODE_LANGS.includes(f.lang) && f.words.includes("solution")));
 
     let tests = [];
     try {
@@ -274,11 +287,12 @@
         let j = i + 1;
         while (j < lines.length && !isFenceClose(lines[j], marker)) body.push(lines[j++]);
         const kind = (words[1] || "").toLowerCase();
-        if (words[0].toLowerCase() === "python" && (kind === "playground" || kind === "coba" || kind === "predict" || kind === "tebak")) {
+        const fenceLang = words[0].toLowerCase();
+        if (CODE_LANGS.includes(fenceLang) && (kind === "playground" || kind === "coba" || kind === "predict" || kind === "tebak")) {
           const attrs = parseAttrs(info);
           const code = body.join("\n");
           if (kind === "playground" || kind === "coba") placeholder(() => buildPlayground(code, attrs));
-          else placeholder(() => buildPredict(["```python", code, "```"], attrs));
+          else placeholder(() => buildPredict(["```" + fenceLang, code, "```"], attrs));
         } else {
           out.push(line, ...body, j < lines.length ? lines[j] : marker);
         }
@@ -351,6 +365,22 @@
 
     const plainTitle = (meta.title ? String(meta.title) : "Materi").replace(/`/g, "");
     document.title = meta.course ? plainTitle + " — " + meta.course : plainTitle;
+
+    // Extra scripts: the Java runner for `language: java`, plus any listed
+    // under `scripts:` in the front matter (paths relative to content.md).
+    const extra = [];
+    if (String(meta.language || "python").toLowerCase() === "java") {
+      extra.push(ASSET_BASE + "js/java-runner.js");
+      extra.push("https://cdn.jsdelivr.net/npm/codemirror@5.65.21/mode/clike/clike.js");
+    }
+    (Array.isArray(meta.scripts) ? meta.scripts : meta.scripts ? [meta.scripts] : []).forEach((s) => extra.push(String(s)));
+    for (const src of extra) {
+      try {
+        await loadScript(src);
+      } catch (e) {
+        main.prepend(authorError("skrip tambahan tidak bisa dimuat: " + escapeHtml(src)));
+      }
+    }
 
     window.PYPLAY_CONTENT_READY = true;
     if (window.PyPlay) window.PyPlay.boot();

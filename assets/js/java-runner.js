@@ -1,0 +1,423 @@
+/*
+ * java-runner.js: runs Java code for the course pages, in the browser.
+ *
+ * Uses CheerpJ (a Java runtime for the browser, https://cheerpj.com) to run
+ * the real Java compiler (javac, from tools.jar) and then the program, via
+ * PgRunner (pgrunner.jar), which handles input, output capture, timeouts
+ * and System.exit(). Both jars live in assets/java/.
+ *
+ * playground.js uses this runner when a page sets `language: java`.
+ *
+ * Short snippets without a class are wrapped automatically in
+ *   public class Main { public static void main(String[] args) { ... } }
+ * with java.util.* imported, so beginners can start with plain statements.
+ */
+(function () {
+  "use strict";
+
+  const SCRIPT_URL = document.currentScript.src;
+  const JAVA_DIR = "/app" + new URL("../java/", SCRIPT_URL).pathname;
+  const TOOLS_JAR = JAVA_DIR + "tools.jar";
+  const RUNNER_JAR = JAVA_DIR + "pgrunner.jar";
+  const CHEERPJ_LOADER = window.CHEERPJ_LOADER || "https://cjrtnc.leaningtech.com/5.0/loader.js";
+  const RUN_TIMEOUT_MS = window.PY_TIMEOUT_MS || 5000;
+  const HARD_TIMEOUT_MS = RUN_TIMEOUT_MS + 20000; // safety net if the JVM stops responding
+
+  function loadScript(src) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error("Gagal memuat " + src));
+      document.head.append(s);
+    });
+  }
+
+  function withTimeout(promise, ms) {
+    let timer;
+    return Promise.race([
+      promise,
+      new Promise((resolve) => { timer = setTimeout(() => resolve("__hard_timeout__"), ms); }),
+    ]).finally(() => clearTimeout(timer));
+  }
+
+  function stripComments(code) {
+    return code.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " ")).replace(/\/\/[^\n]*/g, "");
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Snippet or full class?                                              */
+  /* ------------------------------------------------------------------ */
+
+  function prepare(code) {
+    const bare = stripComments(code);
+    if (/\bclass\s+[A-Za-z_]\w*/.test(bare)) {
+      const m = bare.match(/public\s+(?:final\s+)?class\s+([A-Za-z_]\w*)/) || bare.match(/\bclass\s+([A-Za-z_]\w*)/);
+      return { source: code, className: m[1], offset: 0, wrapped: false };
+    }
+    // Snippet: move import lines to the header (keeping line numbers), then wrap.
+    const imports = [];
+    const body = code.split("\n").map((line) => {
+      if (/^\s*import\s+[\w.*]+\s*;\s*$/.test(line)) { imports.push(line.trim()); return ""; }
+      return line;
+    });
+    const header = ["import java.util.*;"].concat(imports).join(" ") +
+      " public class Main { public static void main(String[] args) throws Exception {";
+    return { source: header + "\n" + body.join("\n") + "\n}}", className: "Main", offset: 1, wrapped: true };
+  }
+
+  // Make compiler and runtime messages refer to the student's own lines.
+  function fixMessages(text, prep) {
+    return text
+      .replace(/\/str\/(run-[\d-]+\/)?/g, "")
+      .replace(new RegExp(prep.className + "\\.java:(\\d+)", "g"), (m, n) => prep.className + ".java:" + Math.max(1, Number(n) - prep.offset))
+      .trim();
+  }
+
+
+  /* ------------------------------------------------------------------ */
+  /* Loop guard                                                          */
+  /* In the browser, Java runs on the same thread as the page, so a loop */
+  /* that never ends would freeze the page. Before compiling, every loop */
+  /* body gets a call to PgGuard.tick() (in pgrunner.jar), which stops   */
+  /* the program after the time limit. Calls are added on the same line, */
+  /* so line numbers in error messages do not change.                    */
+  /* ------------------------------------------------------------------ */
+
+  const GUARD = "PgGuard.tick();";
+
+  function tokenize(src) {
+    const toks = [];
+    let i = 0;
+    const n = src.length;
+    while (i < n) {
+      const c = src[i];
+      if (/\s/.test(c)) { i++; continue; }
+      if (c === "/" && src[i + 1] === "/") { while (i < n && src[i] !== "\n") i++; continue; }
+      if (c === "/" && src[i + 1] === "*") { const e = src.indexOf("*/", i + 2); i = e < 0 ? n : e + 2; continue; }
+      if (c === '"' || c === "'") {
+        const start = i++;
+        while (i < n && src[i] !== c) { if (src[i] === "\\") i++; if (src[i] === "\n") break; i++; }
+        i++;
+        toks.push({ t: "str", s: start, e: i });
+        continue;
+      }
+      if (/[A-Za-z_$]/.test(c)) {
+        const start = i;
+        while (i < n && /[\w$]/.test(src[i])) i++;
+        toks.push({ t: src.slice(start, i), s: start, e: i, word: true });
+        continue;
+      }
+      if (/[0-9]/.test(c)) {
+        const start = i;
+        while (i < n && /[\w.]/.test(src[i])) i++;
+        toks.push({ t: "num", s: start, e: i });
+        continue;
+      }
+      toks.push({ t: c, s: i, e: i + 1 });
+      i++;
+    }
+    return toks;
+  }
+
+  function instrument(src) {
+    try {
+      const T = tokenize(src);
+      const OPEN = { "(": ")", "{": "}", "[": "]" };
+      const match = (i) => {
+        const open = T[i].t;
+        const close = OPEN[open];
+        if (!close) throw new Error("expected group at " + i);
+        let depth = 0;
+        for (let k = i; k < T.length; k++) {
+          if (T[k].t === open) depth++;
+          else if (T[k].t === close && --depth === 0) return k;
+        }
+        throw new Error("unbalanced");
+      };
+      const stmtEnd = (i) => {
+        const t = T[i].t;
+        if (t === "{") return match(i);
+        if (t === ";") return i;
+        if (t === "if") {
+          const k = stmtEnd(match(i + 1) + 1);
+          if (T[k + 1] && T[k + 1].t === "else") return stmtEnd(k + 2);
+          return k;
+        }
+        if (t === "for" || t === "while") return stmtEnd(match(i + 1) + 1);
+        if (t === "do") { const k = stmtEnd(i + 1); return match(k + 2) + 1; }
+        if (t === "switch" || t === "synchronized") return match(match(i + 1) + 1);
+        if (t === "try") {
+          let k = T[i + 1].t === "(" ? match(match(i + 1) + 1) : match(i + 1);
+          while (T[k + 1] && T[k + 1].t === "catch") k = match(match(k + 2) + 1);
+          if (T[k + 1] && T[k + 1].t === "finally") k = match(k + 2);
+          return k;
+        }
+        if (T[i].word && T[i + 1] && T[i + 1].t === ":") return stmtEnd(i + 2);
+        let depth = 0;
+        for (let k = i; k < T.length; k++) {
+          const x = T[k].t;
+          if (x === "(" || x === "[" || x === "{") depth++;
+          else if (x === ")" || x === "]" || x === "}") depth--;
+          else if (x === ";" && depth === 0) return k;
+        }
+        throw new Error("no end of statement");
+      };
+
+      const edits = []; // { pos, del, text }
+      const doTails = new Set();
+      const addBody = (b) => {
+        const tok = T[b];
+        if (tok.t === "{") edits.push({ pos: tok.e, del: 0, text: " " + GUARD });
+        else if (tok.t === ";") edits.push({ pos: tok.s, del: 1, text: "{ " + GUARD + " }" });
+        else {
+          const e = stmtEnd(b);
+          edits.push({ pos: tok.s, del: 0, text: "{ " + GUARD + " " });
+          edits.push({ pos: T[e].e, del: 0, text: " }" });
+        }
+      };
+      for (let i = 0; i < T.length; i++) {
+        const t = T[i].t;
+        if ((t === "for" || t === "while") && !doTails.has(i) && T[i + 1] && T[i + 1].t === "(") {
+          addBody(match(i + 1) + 1);
+        } else if (t === "do") {
+          addBody(i + 1);
+          doTails.add(stmtEnd(i + 1) + 1);
+        }
+      }
+      if (!edits.length) return src;
+      edits.sort((a, b) => b.pos - a.pos);
+      let out = src;
+      for (const ed of edits) out = out.slice(0, ed.pos) + ed.text + out.slice(ed.pos + ed.del);
+      return out;
+    } catch (e) {
+      console.warn("Loop guard skipped:", e.message);
+      return src;
+    }
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Hints (Bahasa Indonesia)                                            */
+  /* ------------------------------------------------------------------ */
+
+  function hintFor(error, code) {
+    if (!error) return "";
+    const [type, ...rest] = error.split("|");
+    const m = rest.join("|");
+    if (type === "Timeout")
+      return "Program dihentikan karena berjalan lebih dari " + RUN_TIMEOUT_MS / 1000 +
+        " detik. Kemungkinan ada perulangan yang tidak pernah berhenti (infinite loop). Periksa kondisi perulanganmu.";
+    if (type === "OutputLimit") return "Output terlalu panjang, jadi program dihentikan. Kemungkinan ada perulangan yang mencetak tanpa henti.";
+    if (type === "LoadError") return "Java gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.";
+    if (type === "Broken") return "Java berhenti merespons. Muat ulang halaman, lalu jalankan lagi.";
+    if (type === "CompileError") {
+      if (/';' expected/.test(m)) return "Sepertinya ada titik koma (;) yang terlupa di akhir pernyataan, di baris yang ditunjuk atau baris sebelumnya.";
+      if (/cannot find symbol/.test(m))
+        return "Ada nama variabel, method, atau class yang belum dibuat, atau salah ketik. Java membedakan huruf besar dan kecil: System, String, dan Scanner diawali huruf besar.";
+      if (/package (System|Sistem|system)\b.* does not exist|package \w+ does not exist/.test(m))
+        return "Ada nama yang salah ketik, misalnya Sistem atau system. Penulisan yang benar: System.out.println(...).";
+      if (/incompatible types: String cannot be converted to (int|double)/.test(m))
+        return "Teks (String) tidak bisa langsung disimpan ke variabel angka. Gunakan nextInt() atau nextDouble() dari Scanner, atau Integer.parseInt(...).";
+      if (/possible lossy conversion/.test(m)) return "Nilai desimal (double) tidak bisa disimpan ke variabel int tanpa diubah. Gunakan (int) di depannya, atau ubah tipe variabelnya menjadi double.";
+      if (/incompatible types/.test(m)) return "Tipe data tidak cocok. Periksa tipe variabel dan nilai yang disimpan ke dalamnya.";
+      if (/might not have been initialized/.test(m)) return "Ada variabel yang dipakai sebelum diberi nilai awal.";
+      if (/reached end of file while parsing/.test(m)) return "Ada kurung kurawal { yang belum ditutup dengan }.";
+      if (/'else' without 'if'/.test(m)) return "Ada else tanpa if yang sesuai. Periksa kurung kurawal, dan pastikan tidak ada titik koma tepat setelah if (...).";
+      if (/unclosed string literal/.test(m)) return "Ada tanda kutip (\") yang belum ditutup.";
+      if (/not a statement/.test(m)) return "Ada baris yang bukan perintah Java yang lengkap. Periksa operator, tanda kurung, dan titik koma.";
+      if (/is already defined/.test(m)) return "Variabel dengan nama yang sama sudah dibuat sebelumnya. Hapus tipe datanya (int, String, …) jika hanya ingin mengubah nilainya.";
+      if (/bad operand types for binary operator/.test(m)) return "Operator dipakai pada tipe data yang tidak cocok, misalnya membandingkan String dengan angka.";
+      if (/class, interface, enum,? or record expected|class, interface, or enum expected/.test(m)) return "Ada kode di luar class, atau kurung kurawal } yang berlebih.";
+      if (/'\)' expected|'\(' expected/.test(m)) return "Ada tanda kurung yang kurang atau berlebih.";
+      if (/missing return statement/.test(m)) return "Method ini harus mengembalikan nilai dengan return di setiap kemungkinan jalur.";
+      return "Kode belum bisa di-compile. Baca pesan error di atas dan periksa baris yang ditunjuk.";
+    }
+    if (/InputMismatchException$/.test(type)) return "Scanner membaca input yang tipenya tidak sesuai, misalnya teks saat memanggil nextInt(). Periksa isi kotak Input.";
+    if (/NoSuchElementException$/.test(type)) return "Program membaca input lebih banyak daripada isi kotak Input. Tambahkan baris input, satu untuk setiap nilai yang dibaca.";
+    if (/ArithmeticException$/.test(type)) return "Ada pembagian bilangan bulat dengan nol.";
+    if (/IndexOutOfBoundsException$/.test(type)) return "Indeks yang diakses berada di luar panjang array atau String. Ingat, indeks dimulai dari 0.";
+    if (/NumberFormatException$/.test(type)) return "Teks yang diubah menjadi angka tidak berisi angka yang valid.";
+    if (/NullPointerException$/.test(type)) return "Ada objek bernilai null yang dipakai, misalnya String atau array yang belum diisi.";
+    if (/StackOverflowError$/.test(type)) return "Method memanggil dirinya sendiri tanpa henti (rekursi tanpa kondisi berhenti).";
+    if (type === "NoMainMethod") return "Tidak ditemukan method public static void main(String[] args).";
+    return "";
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Runner                                                              */
+  /* ------------------------------------------------------------------ */
+
+  class JavaRunner {
+    constructor(setStatus) {
+      this.setStatus = setStatus || (() => {});
+      this.seq = 0;
+      this.queue = Promise.resolve();
+      this.timing = {};
+      this.lastTiming = {};
+      this.broken = false;
+      this.ready = this._init();
+    }
+
+    async _init() {
+      try {
+        const t0 = performance.now();
+        this.setStatus("loading", "Memuat Java…");
+        if (!window.cheerpjInit) await loadScript(CHEERPJ_LOADER);
+        let c = document.getElementById("console");
+        if (!c) {
+          c = document.createElement("pre");
+          c.id = "console";
+          c.hidden = true;
+          document.body.append(c);
+        }
+        this.consoleEl = c;
+        await window.cheerpjInit({ status: "none", version: 8 });
+        this.timing.init = performance.now() - t0;
+
+        this.setStatus("loading", "Menyiapkan compiler Java…");
+        const t1 = performance.now();
+        const warm = await this._run('System.out.print("ok");', "", {});
+        this.timing.warmup = performance.now() - t1;
+        if (warm.stdout !== "ok") throw new Error("Uji awal gagal: " + (warm.stderr || warm.error));
+
+        this.setStatus("ready", "Java siap");
+        return true;
+      } catch (e) {
+        console.error("Java failed to load:", e);
+        this.loadError = String(e && e.message ? e.message : e);
+        this.setStatus("error", "Java gagal dimuat");
+        return false;
+      }
+    }
+
+    usesInput(code) {
+      return /\bScanner\b|System\.in\b|BufferedReader/.test(stripComments(code));
+    }
+
+    stripComments(code) {
+      return stripComments(code);
+    }
+
+    hintFor(error, code) {
+      return hintFor(error, code);
+    }
+
+    run(code, stdin, opts) {
+      const job = this.queue.then(async () => {
+        const ok = await this.ready;
+        if (!ok) return { stdout: "", stderr: this.loadError || "", error: "LoadError|" };
+        if (this.broken) return { stdout: "", stderr: "", error: "Broken|" };
+        return this._run(code, stdin, opts || {});
+      });
+      this.queue = job.catch(() => {});
+      return job;
+    }
+
+    async _readText(path) {
+      try {
+        return await (await window.cjFileBlob(path)).text();
+      } catch (e) {
+        return "";
+      }
+    }
+
+    async _run(code, stdin, opts) {
+      const prep = prepare(code);
+      const id = ++this.seq;
+      const runName = "run-" + Date.now() + "-" + id;
+      // /str/ has no sub-folders, so source and input use fixed names there.
+      // Runs are queued one at a time, so overwriting them is safe.
+      const strDir = "/str/";
+      const outDir = "/files/pg/" + runName + "/";
+      const result = { stdout: "", stderr: "", error: null };
+      const timing = {};
+
+      const guarded = instrument(prep.source);
+      window.cheerpOSAddStringFile(strDir + prep.className + ".java", guarded);
+      window.cheerpOSAddStringFile(strDir + "pg-input.txt", (stdin || "").replace(/\r\n?/g, "\n") + ((stdin || "").endsWith("\n") || !stdin ? "" : "\n"));
+
+      // 1. Prepare the output folder (javac from JDK 8 does not create it), then compile.
+      const prepRc = await withTimeout(window.cheerpjRunMain("PgRunner", RUNNER_JAR, "--mkdir", outDir), HARD_TIMEOUT_MS);
+      if (prepRc === "__hard_timeout__") {
+        this.broken = true;
+        this.setStatus("error", "Java berhenti merespons, muat ulang halaman");
+        result.error = "Broken|";
+        return this._finish(result, timing, opts);
+      }
+      const javac = () => withTimeout(
+        window.cheerpjRunMain("com.sun.tools.javac.Main", TOOLS_JAR, strDir + prep.className + ".java",
+          "-d", outDir, "-cp", RUNNER_JAR, "-encoding", "UTF-8", "-nowarn"),
+        HARD_TIMEOUT_MS
+      );
+      this.consoleEl.textContent = "";
+      const t0 = performance.now();
+      let rc = await javac();
+      if (rc !== 0 && rc !== "__hard_timeout__" && guarded !== prep.source) {
+        // Compile the student's own code again, so error messages show their code as written.
+        window.cheerpOSAddStringFile(strDir + prep.className + ".java", prep.source);
+        this.consoleEl.textContent = "";
+        rc = await javac();
+        if (rc === 0) console.warn("Loop guard caused a compile error; running without it.");
+      }
+      timing.compile = performance.now() - t0;
+      if (rc === "__hard_timeout__") {
+        this.broken = true;
+        this.setStatus("error", "Java berhenti merespons, muat ulang halaman");
+        result.error = "Broken|";
+        return this._finish(result, timing, opts);
+      }
+      const compileText = fixMessages(this.consoleEl.textContent || "", prep);
+      if (rc !== 0) {
+        const first = (compileText.match(/error: ([^\n]*)/) || [, "compile error"])[1];
+        result.stderr = compileText;
+        result.error = "CompileError|" + first;
+        return this._finish(result, timing, opts);
+      }
+
+      // 2. Run
+      const t1 = performance.now();
+      const rc2 = await withTimeout(
+        window.cheerpjRunMain("PgRunner", RUNNER_JAR, outDir, prep.className, strDir + "pg-input.txt", outDir + "result/", String(RUN_TIMEOUT_MS),
+          opts.echo ? "echo" : "noecho"),
+        HARD_TIMEOUT_MS
+      );
+      timing.run = performance.now() - t1;
+      if (rc2 === "__hard_timeout__") {
+        this.broken = true;
+        this.setStatus("error", "Java berhenti merespons, muat ulang halaman");
+        result.error = "Broken|";
+        return this._finish(result, timing, opts);
+      }
+
+      result.stdout = await this._readText(outDir + "result/out.txt");
+      result.stderr = fixMessages(await this._readText(outDir + "result/err.txt"), prep);
+      const status = (await this._readText(outDir + "result/status.txt")).trim();
+      if (status === "timeout") result.error = "Timeout|";
+      else if (status === "outputlimit") result.error = "OutputLimit|";
+      else if (status.startsWith("exception|")) {
+        const [, cls, ...msg] = status.split("|");
+        result.error = cls.split(".").pop() + "|" + msg.join("|");
+      } else if (status !== "ok") {
+        result.error = "Broken|";
+        result.stderr = result.stderr || "Program tidak memberikan hasil (" + (rc2 === 0 ? "tanpa status" : "kode " + rc2) + ").";
+      }
+      return this._finish(result, timing, opts);
+    }
+
+    _finish(result, timing, opts) {
+      this.lastTiming = timing;
+      if (opts.onOutput) {
+        if (result.stdout) opts.onOutput("stdout", result.stdout);
+        if (result.stderr) opts.onOutput("stderr", result.stderr);
+      }
+      return result;
+    }
+  }
+
+  window.PYPLAY_LANG = "java";
+  window.JavaLoopGuard = instrument; // for testing
+  window.PYPLAY_RUNNER_FACTORY = (setStatus) => {
+    window.JavaRunnerInstance = new JavaRunner(setStatus);
+    return window.JavaRunnerInstance;
+  };
+})();

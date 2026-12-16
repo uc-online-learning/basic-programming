@@ -75,8 +75,17 @@
   /* Friendly error hints (Bahasa Indonesia)                             */
   /* ------------------------------------------------------------------ */
 
+  // Language of the page: "python" (default) or "java" (set by java-runner.js).
+  function lang() {
+    return window.PYPLAY_LANG || "python";
+  }
+  function langLabel() {
+    return lang() === "java" ? "Java" : "Python";
+  }
+
   function hintFor(error, code) {
     if (!error) return "";
+    if (runner && runner.hintFor) return runner.hintFor(error, code);
     code = code || "";
     const [type, ...rest] = error.split("|");
     const m = rest.join("|");
@@ -118,7 +127,7 @@
   /* Python runner (one shared worker, runs queued one at a time)        */
   /* ------------------------------------------------------------------ */
 
-  const statusPill = el("div", { class: "py-status loading", role: "status", text: "Memuat Python…" });
+  const statusPill = el("div", { class: "py-status loading", role: "status", text: "Memuat…" });
 
   function setStatus(kind, text) {
     statusPill.className = "py-status " + kind;
@@ -197,7 +206,7 @@
 
   let runner = null;
   function getRunner() {
-    if (!runner) runner = new Runner();
+    if (!runner) runner = window.PYPLAY_RUNNER_FACTORY ? window.PYPLAY_RUNNER_FACTORY(setStatus) : new Runner();
     return runner;
   }
 
@@ -272,7 +281,7 @@
     if (window.CodeMirror) {
       const cm = window.CodeMirror(wrap, {
         value: code,
-        mode: "python",
+        mode: lang() === "java" ? "text/x-java" : "python",
         lineNumbers: true,
         indentUnit: 4,
         tabSize: 4,
@@ -361,14 +370,14 @@
     const ta = el("textarea", { class: "pg-stdin-text", rows: "2", spellcheck: "false", placeholder: "Contoh:\n5" });
     ta.value = initial || "";
     const box = el("div", { class: "pg-stdin", hidden: true }, [
-      el("label", { class: "pg-label", text: "Input untuk program (satu baris untuk setiap input())" }),
+      el("label", { class: "pg-label", text: lang() === "java" ? "Input untuk program (dibaca oleh Scanner, satu nilai per baris)" : "Input untuk program (satu baris untuk setiap input())" }),
       ta,
     ]);
     return {
       box,
       get value() { return ta.value; },
       set value(v) { ta.value = v; },
-      update(code) { box.hidden = !/\binput\s*\(/.test(code); },
+      update(code) { box.hidden = !usesInput(code); },
     };
   }
 
@@ -449,7 +458,8 @@
       }
       runBtn.disabled = true;
       out.clear();
-      const result = await getRunner().run(code, root.dataset.stdin || "", { echo: true, onOutput: (s, t) => out.append(s, t) });
+      // No input echo here: the guess is compared with the program's own output.
+      const result = await getRunner().run(code, root.dataset.stdin || "", { echo: false, onOutput: (s, t) => out.append(s, t) });
       out.finish(result, code);
       const ok = normalizeOutput(guess.value) === normalizeOutput(result.stdout);
       verdict.hidden = false;
@@ -484,7 +494,14 @@
     progressBar.node.querySelector(".pp-fill").style.width = exercises.length ? (100 * done) / exercises.length + "%" : "0";
   }
 
+  function usesInput(code) {
+    if (runner && runner.usesInput) return runner.usesInput(code);
+    if (lang() === "java") return /\bScanner\b|System\.in\b/.test(code);
+    return /\binput\s*\(/.test(code);
+  }
+
   function stripComments(code) {
+    if (runner && runner.stripComments) return runner.stripComments(code);
     return code.split("\n").map((l) => l.replace(/#.*$/, "")).join("\n");
   }
 
@@ -722,7 +739,10 @@
     booted = true;
 
     const hasBlocks = document.querySelector(".py-playground, .py-predict, .py-exercise");
-    if (hasBlocks) document.body.append(statusPill);
+    if (hasBlocks) {
+      statusPill.textContent = "Memuat " + langLabel() + "…";
+      document.body.append(statusPill);
+    }
 
     // When the page is shown inside Moodle (iframe), offer a full-screen link.
     if (window.self !== window.top) {
