@@ -45,6 +45,7 @@ footer: Materi ini tidak dinilai. Latihan yang sudah kamu selesaikan disimpan di
       title: Array dua dimensi dan ArrayList
     - no: 12
       title: String
+      folder: string
     - no: 13
       title: Exception handling dan validasi input
       mode: sinkron

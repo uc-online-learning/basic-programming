@@ -137,6 +137,19 @@ table.simple td code { background: none; padding: 0; }
 .legend li { margin: 5px 0; padding-left: 24px; position: relative; }
 .legend li::before { content: ""; position: absolute; left: 0; top: 0.55em; width: 15px; height: 4px; border-radius: 2px; background: var(--c); }
 
+/* Character index strips (String pages): one box per character, index below */
+.str-index { background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--r-lg); padding: 18px 20px; margin: 1.4em 0; overflow-x: auto; }
+.str-index .cells { display: flex; gap: 4px; width: max-content; }
+.str-index .cell { display: flex; flex-direction: column; align-items: center; }
+.str-index .cell b { display: grid; place-content: center; width: 36px; height: 42px; font: 600 1.15rem var(--mono); color: var(--ink); background: #fcfdff; border: 1.5px solid var(--line-strong); border-radius: 7px; }
+.str-index .cell i { margin-top: 4px; font: 0.8rem var(--mono); font-style: normal; color: var(--ink-2); }
+.str-index .cell.sp b { color: #a3acc0; font-weight: 400; }
+.str-index .cell.on b { background: var(--sun-soft); border-color: var(--sun-deep); }
+.str-index .cell.on i { color: #7a5200; font-weight: 600; }
+.str-index .cell.end b { border-style: dashed; border-color: var(--rose); background: var(--rose-soft); }
+.str-index .cell.end i { color: var(--rose-ink); font-weight: 600; }
+.str-index .cap { margin: 12px 0 0; font-size: 0.95rem; max-width: none; }
+
 /* ---------- Interactive blocks: one framed workspace ---------- */
 .pg { background: var(--paper); border: 1.5px solid var(--line-strong); border-radius: var(--r-lg); margin: 1.8em 0; overflow: hidden; }
 .pg > p, .pg > div.prompt, .pg > ul, .pg > ol, .pg > label, .pg > textarea, .pg > .pg-stdin,
