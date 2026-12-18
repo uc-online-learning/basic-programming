@@ -323,6 +323,25 @@
       wrap.append(mod);
     });
 
+    // Start the whole course over: clear every saved exercise, goal and the "continue" card.
+    const reset = el("div", { class: "course-reset" });
+    reset.innerHTML = '<button type="button" class="reset-link">Hapus semua progres</button>' +
+      '<span class="reset-confirm" hidden><span class="reset-q">Semua latihan yang sudah selesai dan kode yang tersimpan di semua topik akan dihapus dari browser ini.</span>' +
+      '<button type="button" class="pg-btn reset-yes">Ya, hapus semua</button><button type="button" class="pg-btn reset-no">Batal</button></span>';
+    const ask = reset.querySelector(".reset-link");
+    const box = reset.querySelector(".reset-confirm");
+    ask.addEventListener("click", () => { ask.hidden = true; box.hidden = false; box.querySelector(".reset-no").focus(); });
+    box.querySelector(".reset-no").addEventListener("click", () => { box.hidden = true; ask.hidden = false; ask.focus(); });
+    box.querySelector(".reset-yes").addEventListener("click", () => {
+      try {
+        Object.keys(localStorage)
+          .filter((k) => k.startsWith("pyplay:") && k !== "pyplay:toc-collapsed")
+          .forEach((k) => localStorage.removeItem(k));
+      } catch (e) { /* storage unavailable */ }
+      location.reload();
+    });
+    wrap.append(reset);
+
     // Fill in progress once the counts are known.
     const folders = [...new Set(open.map((s) => s.folder))];
     folders.forEach(async (folder) => {

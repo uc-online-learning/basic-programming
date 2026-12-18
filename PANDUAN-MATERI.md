@@ -264,6 +264,8 @@ Bilah "x dari y latihan selesai" muncul otomatis di atas latihan pertama jika ad
 :::
 ```
 
+Bilah ini juga memuat tombol **Ulangi latihan dari awal** (ada juga di daftar isi). Tombol ini mengosongkan latihan yang sudah selesai, kode yang tersimpan, dan centang target di halaman itu, setelah mahasiswa mengonfirmasi. Di bagian bawah beranda ada tombol **Hapus semua progres** untuk semua topik sekaligus. Progres hanya disimpan di browser mahasiswa, jadi tombol ini tidak memengaruhi mahasiswa lain.
+
 ### 5.7 Menulis kode Java di halaman ini
 
 - **Cukup tulis perintahnya.** Jika kode tidak berisi `class`, halaman otomatis membungkusnya dengan `public class Main { public static void main(String[] args) { ... } }` dan mengimpor `java.util.*`. Jadi `Scanner` bisa langsung dipakai. Baris `import` di awal kode tetap boleh ditulis.

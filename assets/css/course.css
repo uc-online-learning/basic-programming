@@ -261,6 +261,22 @@ a:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px soli
 li.CodeMirror-hint-active { background: var(--sun-soft); }
 .hint-desc { color: var(--ink-2); font-family: var(--body); font-size: 0.8rem; }
 
+/* Start over */
+.reset-link { font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--ink-2); background: none; border: 0; padding: 2px 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 0.2em; }
+.reset-link:hover { color: var(--rose-ink); text-decoration-color: currentColor; }
+.reset-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reset-confirm[hidden] { display: none; }
+.reset-q { font-size: 0.88rem; font-weight: 400; color: var(--ink); flex-basis: 100%; }
+.reset-confirm .pg-btn { min-height: 32px; padding: 4px 12px; font-size: 0.85rem; }
+.reset-confirm .reset-yes { background: var(--rose); border-color: var(--rose); color: #fff; }
+.reset-confirm .reset-yes:hover { background: var(--rose-ink); border-color: var(--rose-ink); }
+.practice-progress { flex-wrap: wrap; }
+.practice-progress .reset-wrap { margin-left: auto; }
+.practice-progress .reset-confirm { margin-left: 0; }
+.toc-reset { margin: -6px 0 14px; }
+.course-reset { margin-top: 8px; padding-top: 16px; border-top: 1.5px solid var(--line); }
+.reset-note { background: var(--leaf-soft); color: var(--leaf-ink); font-weight: 600; padding: 10px 16px; border-radius: var(--r-md); margin: 0 0 1.2em; }
+
 /* ---------- IDE-style terminal for Java ---------- */
 .pg-term-wrap { margin: 0; }
 .pg-term-wrap > .pg-hint { margin: 12px 18px 16px; }

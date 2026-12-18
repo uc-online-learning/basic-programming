@@ -864,6 +864,56 @@
 
 
   /* ------------------------------------------------------------------ */
+  /* "Start over": clears this page's finished exercises, saved code and */
+  /* ticked goals, so students can practise again.                        */
+  /* ------------------------------------------------------------------ */
+
+  function resetControl() {
+    const wrap = el("span", { class: "reset-wrap" });
+    const ask = el("button", { type: "button", class: "reset-link", text: "Ulangi latihan dari awal" });
+    const confirmBox = el("span", { class: "reset-confirm", hidden: true, role: "group", "aria-label": "Konfirmasi ulangi latihan" }, [
+      el("span", { class: "reset-q", text: "Semua latihan, kode yang tersimpan, dan centang target di halaman ini akan dikosongkan." }),
+      el("button", { type: "button", class: "pg-btn reset-yes", text: "Ya, ulangi" }),
+      el("button", { type: "button", class: "pg-btn reset-no", text: "Batal" }),
+    ]);
+    ask.addEventListener("click", () => {
+      ask.hidden = true;
+      confirmBox.hidden = false;
+      confirmBox.querySelector(".reset-no").focus();
+    });
+    confirmBox.querySelector(".reset-no").addEventListener("click", () => {
+      confirmBox.hidden = true;
+      ask.hidden = false;
+      ask.focus();
+    });
+    confirmBox.querySelector(".reset-yes").addEventListener("click", () => {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(STORAGE_KEY + ":goals");
+        sessionStorage.setItem("pyplay:just-reset", "1");
+      } catch (e) { /* storage unavailable: nothing was saved anyway */ }
+      location.reload();
+    });
+    wrap.append(ask, confirmBox);
+    return wrap;
+  }
+
+  // After a reset, start at the top and say what happened.
+  function announceReset() {
+    let flag = null;
+    try {
+      flag = sessionStorage.getItem("pyplay:just-reset");
+      sessionStorage.removeItem("pyplay:just-reset");
+    } catch (e) { /* ignore */ }
+    if (!flag) return;
+    window.scrollTo(0, 0);
+    const note = el("div", { class: "reset-note", role: "status", text: "Latihan di halaman ini sudah dikosongkan. Selamat mencoba lagi!" });
+    const head = document.querySelector(".page-head") || document.querySelector("main > :first-child");
+    if (head) head.after(note);
+    setTimeout(() => note.remove(), 6000);
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Left navigator (table of contents), built from the page's <h2>s     */
   /* Turn off per page with <body data-toc="off">.                       */
   /* ------------------------------------------------------------------ */
@@ -908,6 +958,7 @@
       el("div", { class: "toc-top" }, [el("div", { class: "toc-label", text: "Daftar isi" }), hideBtn]),
       el("a", { class: "toc-title", href: "#", text: h1 ? h1.textContent.trim() : document.title }),
       exercises.length ? el("p", { class: "toc-progress" }) : null,
+      exercises.length ? el("div", { class: "toc-reset" }, [resetControl()]) : null,
       list,
     ]);
     const toggle = el("button", { type: "button", class: "toc-toggle", "aria-controls": "toc", "aria-expanded": "false" }, [
@@ -1002,11 +1053,13 @@
     if (progressBar.node) {
       progressBar.node.innerHTML =
         '<span class="pp-dots" aria-hidden="true"></span><span class="pp-count"></span>';
+      progressBar.node.append(resetControl());
       updateProgress();
     }
 
     buildToc();
     updateProgress();
+    announceReset();
     if (hasBlocks) getRunner(); // start loading Python right away
   }
 
