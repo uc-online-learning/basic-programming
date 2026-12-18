@@ -38,6 +38,7 @@ footer: Materi ini tidak dinilai. Latihan yang sudah kamu selesaikan disimpan di
   sessions:
     - no: 9
       title: Method
+      folder: method
     - no: 10
       title: Array satu dimensi
     - no: 11
