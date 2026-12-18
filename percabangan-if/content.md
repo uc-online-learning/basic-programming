@@ -17,6 +17,7 @@ footer: Pemrograman Dasar · Materi belajar mandiri, tidak dinilai. Kode Java di
 - Semua kode bisa **diubah dan dijalankan**. Tekan *▶ Jalankan* atau `Ctrl` + `Enter`. Tombol *↺ Reset* mengembalikan kode awal.
 - Kode cukup ditulis sebagai baris-baris perintah. Halaman ini otomatis menambahkan `public class Main` dan `main(...)`, serta mengimpor `java.util.*`.
 - Hasil program tampil di terminal di bawah kode, seperti jendela *Run* di IntelliJ. Jika program meminta input, ketik langsung di terminal lalu tekan `Enter`. Tombol *■ Stop* menghentikan program.
+- **Bantuan mengetik**, seperti di IntelliJ: ketik `sout` lalu tekan `Tab` untuk menulis `System.out.println();` (ada juga `fori` untuk perulangan `for`). Kurung dan tanda kutip ditutup otomatis, dan `{` lalu `Enter` langsung menaruh `}` di baris sendiri. Saran nama muncul saat mengetik: pilih dengan `Enter`, tutup dengan `Esc`, atau buka sendiri dengan `Ctrl` + `Spasi`.
 - Pada blok *Tebak*, tulis dulu tebakan outputmu sebelum menjalankan kode.
 - Saat pertama dibuka, Java perlu dimuat beberapa detik. Tunggu sampai penanda di kanan atas menunjukkan **Java siap**.
 :::

@@ -278,6 +278,7 @@
     const wrap = el("div", { class: "pg-editor" });
     container.append(wrap);
 
+    const assist = window.PYPLAY_ASSIST;
     if (window.CodeMirror) {
       const cm = window.CodeMirror(wrap, {
         value: code,
@@ -287,14 +288,23 @@
         tabSize: 4,
         readOnly: readOnly ? "nocursor" : false,
         viewportMargin: Infinity,
+        // Typing help (addons loaded for Java pages): { + Enter puts } on its own line.
+        autoCloseBrackets: readOnly ? false : { pairs: "()[]{}''\"\"", explode: "[]{}" },
+        matchBrackets: true,
         extraKeys: {
-          Tab: (c) => (c.somethingSelected() ? c.indentSelection("add") : c.replaceSelection("    ", "end")),
+          Tab: (c) => {
+            if (c.somethingSelected()) return c.indentSelection("add");
+            if (assist && assist.expand(c)) return; // sout + Tab, fori + Tab, ...
+            c.replaceSelection("    ", "end");
+          },
+          "Ctrl-Space": (c) => assist && assist.show(c),
           "Shift-Tab": (c) => c.indentSelection("subtract"),
           "Ctrl-Enter": () => onRun && onRun(),
           "Cmd-Enter": () => onRun && onRun(),
         },
       });
       if (onChange) cm.on("change", () => onChange(cm.getValue()));
+      if (assist && !readOnly) assist.attach(cm);
       watchLayout(wrap, cm);
       return { getValue: () => cm.getValue(), setValue: (v) => cm.setValue(v), refresh: () => cm.refresh() };
     }

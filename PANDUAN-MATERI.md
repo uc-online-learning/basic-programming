@@ -283,6 +283,24 @@ Bilah "x dari y latihan selesai" muncul otomatis di atas latihan pertama jika ad
 - **Input saat pemeriksaan latihan** diambil dari `input` di blok `tests`, bukan diketik.
 - **Pemuatan pertama** memerlukan beberapa detik, karena browser perlu mengunduh Java dan menyiapkan compiler. Setelah itu, setiap compile dan run biasanya kurang dari 2 detik.
 
+### 5.8 Bantuan mengetik di editor Java
+
+Di halaman Java, editor kode membantu mahasiswa mengetik seperti di IntelliJ. Tidak ada yang perlu diatur di `content.md`.
+
+| Ketik | Lalu tekan | Hasilnya |
+|---|---|---|
+| `sout` | `Tab` | `System.out.println();` |
+| `souf` | `Tab` | `System.out.printf("%n");` |
+| `serr` | `Tab` | `System.err.println();` |
+| `fori` | `Tab` | `for (int i = 0; i < ; i++) { }` |
+| `iter` | `Tab` | `for (var item : ) { }` |
+| `main` | `Tab` | `void main() { }` |
+| `psvm` | `Tab` | `public static void main(String[] args) { }` |
+
+- Kurung `( ) [ ] { }` dan tanda kutip ditutup otomatis. `{` lalu `Enter` menaruh `}` di baris sendiri.
+- Saat mengetik, muncul saran berupa kata kunci, nama variabel yang sudah ada, dan template. Setelah titik, muncul method dari `System.out`, `Math`, `Integer`, `Scanner`, `String`, array, dan `ArrayList`. `Enter` atau `Tab` memilih saran, `Esc` menutupnya, dan `Ctrl` + `Spasi` membukanya kapan saja.
+- Daftar template dan method ada di `assets/js/java-assist.js`.
+
 ---
 
 ## 6. Aturan penting

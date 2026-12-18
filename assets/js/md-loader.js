@@ -594,6 +594,11 @@
       if (meta.java_version) window.PYPLAY_JAVA_VERSION = Number(meta.java_version);
       extra.push(ASSET_BASE + "js/java-runner.js");
       extra.push("https://cdn.jsdelivr.net/npm/codemirror@5.65.21/mode/clike/clike.js");
+      // Typing help: closing brackets, bracket matching, suggestions, templates (sout + Tab).
+      extra.push("https://cdn.jsdelivr.net/npm/codemirror@5.65.21/addon/edit/closebrackets.js");
+      extra.push("https://cdn.jsdelivr.net/npm/codemirror@5.65.21/addon/edit/matchbrackets.js");
+      extra.push("https://cdn.jsdelivr.net/npm/codemirror@5.65.21/addon/hint/show-hint.js");
+      extra.push(ASSET_BASE + "js/java-assist.js");
     }
     (Array.isArray(meta.scripts) ? meta.scripts : meta.scripts ? [meta.scripts] : []).forEach((s) => extra.push(String(s)));
     for (const src of extra) {

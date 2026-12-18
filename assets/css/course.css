@@ -167,7 +167,9 @@ a:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px soli
 .pg-editor .cm-type, .pg-editor .cm-variable-3 { color: #1d7a50; }
 .pg-editor .cm-string { color: #b3324a; }
 .pg-editor .cm-number { color: #2c56a8; }
+.pg-editor .cm-def { color: #9a5b00; font-weight: 600; }
 .pg-editor .cm-comment { color: #7d879c; font-style: italic; }
+.pg-editor .CodeMirror-matchingbracket { color: inherit !important; background: var(--sun-soft); outline: 1px solid var(--sun); border-radius: 2px; }
 .predict .pg-editor .CodeMirror { background: #fbf9ff; }
 .predict .pg-editor .CodeMirror-gutters { background: #f4f0fc; }
 .pg-plain { display: block; width: 100%; border: 0; resize: vertical; padding: 12px 14px; font: 15px/1.6 var(--mono); background: #fcfdff; color: var(--ink); tab-size: 4; }
@@ -252,6 +254,12 @@ a:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px soli
 .pp-dots, .dots { display: inline-flex; gap: 6px; }
 .pp-dots i, .dots i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--leaf); }
 .pp-dots i.on, .dots i.on { background: var(--leaf); }
+
+/* Suggestion list while typing (CodeMirror show-hint) */
+.CodeMirror-hints { position: absolute; z-index: 60; list-style: none; margin: 0; padding: 4px; min-width: 200px; width: max-content; max-width: 440px; max-height: 18em; overflow-y: auto; background: var(--paper); border: 1.5px solid var(--line-strong); border-radius: 10px; box-shadow: 0 8px 24px rgba(30, 42, 74, 0.16); font: 14px/1.5 var(--mono); font-variant-ligatures: none; }
+.CodeMirror-hint { margin: 0; padding: 3px 10px; border-radius: 6px; white-space: pre; color: var(--ink); cursor: pointer; display: flex; gap: 14px; justify-content: space-between; }
+li.CodeMirror-hint-active { background: var(--sun-soft); }
+.hint-desc { color: var(--ink-2); font-family: var(--body); font-size: 0.8rem; }
 
 /* ---------- IDE-style terminal for Java ---------- */
 .pg-term-wrap { margin: 0; }

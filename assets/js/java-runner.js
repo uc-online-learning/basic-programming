@@ -348,6 +348,19 @@
       if (/compact source files? (is|are) a preview feature|class, interface, enum,? or record expected/.test(m) && /\bvoid\s+main\s*\(/.test(code || "") && JAVA_VERSION < 25)
         return "Menulis void main() tanpa class baru bisa di Java 25. Halaman ini memakai Java " + JAVA_VERSION + ", jadi tulis program di dalam class, atau tulis perintahnya saja tanpa main.";
       if (/';' expected/.test(m)) return "Sepertinya ada titik koma (;) yang terlupa di akhir pernyataan, di baris yang ditunjuk atau baris sebelumnya.";
+      // Method mistakes (Session 9)
+      if (/'void' type not allowed here/.test(m))
+        return "Method void tidak menghasilkan nilai, jadi hasilnya tidak bisa dicetak atau disimpan. Panggil method itu langsung, atau ubah method agar mengembalikan nilai dengan return.";
+      if (/unexpected return value/.test(m))
+        return "Method bertipe void tidak boleh mengembalikan nilai. Ganti void dengan tipe hasilnya, misalnya int atau double.";
+      if (/cannot be applied to given types/.test(m))
+        return "Jumlah atau tipe argumen saat memanggil method tidak sama dengan parameter yang ditulis di method. Bandingkan keduanya satu per satu.";
+      if (/non-static (method|variable) .* cannot be referenced from a static context/.test(m))
+        return "main ditulis dengan static, jadi method lain yang dipanggilnya juga harus static, misalnya static int luas(...). Cara lain: tulis main sebagai void main() saja.";
+      if (/illegal start of expression/.test(m) && /\bvoid\s+main\s*\(/.test(code || ""))
+        return "Kemungkinan ada method yang ditulis di dalam method lain. Setiap method harus ditulis di luar kurung kurawal main. Periksa juga kurung kurawal yang belum ditutup.";
+      if (/cannot find symbol/.test(m) && /\bvoid\s+main\s*\(/.test(code || ""))
+        return "Ada nama yang belum dikenal. Jika itu method, pastikan method sudah ditulis dan namanya sama persis (huruf besar dan kecil dibedakan). Jika itu variabel dari method lain, ingat bahwa variabel hanya berlaku di dalam method tempat ia dibuat. Kirim nilainya lewat parameter atau return.";
       if (/cannot find symbol/.test(m))
         return "Ada nama variabel, method, atau class yang belum dibuat, atau salah ketik. Java membedakan huruf besar dan kecil: System, String, dan Scanner diawali huruf besar.";
       if (/package (System|Sistem|system)\b.* does not exist|package \w+ does not exist/.test(m))

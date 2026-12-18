@@ -24,6 +24,7 @@ lead: Satu kalimat pembuka yang menjelaskan apa yang dipelajari di topik ini.
 - Semua kode bisa **diubah dan dijalankan**. Tekan *▶ Jalankan* atau `Ctrl` + `Enter`.
 - Kode cukup ditulis sebagai baris-baris perintah. Halaman ini otomatis menambahkan `public class Main` dan `main(...)`, serta mengimpor `java.util.*`.
 - Jika program meminta input, ketik langsung di terminal di bawah kode lalu tekan `Enter`.
+- **Bantuan mengetik**, seperti di IntelliJ: ketik `sout` lalu tekan `Tab` untuk menulis `System.out.println();` (ada juga `fori` untuk perulangan `for`). Kurung dan tanda kutip ditutup otomatis, dan `{` lalu `Enter` langsung menaruh `}` di baris sendiri. Saran nama muncul saat mengetik: pilih dengan `Enter`, tutup dengan `Esc`, atau buka sendiri dengan `Ctrl` + `Spasi`.
 - Pada blok *Tebak*, tulis dulu tebakan outputmu sebelum menjalankan kode.
 :::
 
