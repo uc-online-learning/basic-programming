@@ -18,7 +18,7 @@ footer: Pemrograman Dasar · Materi belajar mandiri, tidak dinilai. Kode Java di
 - Kode cukup ditulis sebagai baris-baris perintah. Halaman ini otomatis menambahkan `public class Main` dan `main(...)`, serta mengimpor `java.util.*`.
 - Hasil program tampil di terminal di bawah kode, seperti jendela *Run* di IntelliJ. Jika program meminta input, ketik langsung di terminal lalu tekan `Enter`. Tombol *■ Stop* menghentikan program.
 - Pada blok *Tebak*, tulis dulu tebakan outputmu sebelum menjalankan kode.
-- Saat pertama dibuka, Java perlu dimuat beberapa detik. Tunggu sampai penanda di pojok kanan bawah menunjukkan **Java siap**.
+- Saat pertama dibuka, Java perlu dimuat beberapa detik. Tunggu sampai penanda di kanan atas menunjukkan **Java siap**.
 :::
 
 ## 1. Program yang bisa memilih

@@ -25,14 +25,14 @@ Panduan ini menjelaskan cara **memakai dan mengelola** repositori. Cara **menuli
 - Di dalam setiap folder topik ada dua file:
   - `index.html`: sama untuk semua topik. **Jangan diubah.**
   - `content.md`: isi materi. **Hanya file ini yang Anda tulis.**
-- Daftar topik di beranda ada di `content.md` pada folder utama.
+- Peta materi (16 sesi) di beranda ada di `content.md` pada folder utama.
 - Setiap perubahan yang disimpan ke GitHub otomatis tampil di situs dalam 1–2 menit.
 
 ```
 basic-programming/
 ├── README.md             ← panduan ini
 ├── PANDUAN-MATERI.md     ← cara menulis materi
-├── content.md            ← daftar topik di beranda
+├── content.md            ← peta materi di beranda
 ├── index.html            ← beranda (jangan diubah)
 ├── template-topik/       ← contoh untuk topik baru
 ├── percabangan-if/
@@ -73,15 +73,15 @@ Jika memakai GitHub Desktop, langkah 1 adalah **Fetch origin** → **Pull origin
 
 1. **Salin folder `template-topik`**, lalu ganti namanya dengan huruf kecil, tanda `-`, dan tanpa spasi. Contoh: `string-dasar`.
 2. **Buka `content.md`** di folder baru dan ganti isinya dengan materi Anda. Template sudah berisi contoh semua jenis blok, jadi cukup ubah atau hapus bagian yang tidak diperlukan. Rincian penulisannya ada di [PANDUAN-MATERI.md](PANDUAN-MATERI.md).
-3. **Tambahkan ke beranda.** Buka `content.md` di folder utama dan tambahkan entri di daftar topik:
+3. **Hubungkan ke peta materi.** Buka `content.md` di folder utama, cari sesinya di blok `:::course`, lalu tambahkan baris `folder:`:
 
    ```yaml
-   - folder: string-dasar
-     title: Dasar-dasar String
-     desc: indeks, slicing, metode string
+       - no: 12
+         title: String
+         folder: string-dasar
    ```
 
-   Nilai `folder` harus sama persis dengan nama folder.
+   Nilai `folder` harus sama persis dengan nama folder. Rincian peta materi ada di bagian 7 [PANDUAN-MATERI.md](PANDUAN-MATERI.md).
 4. **Periksa** dengan Live Server, lalu **push** (lihat [bagian 2](#2-alur-kerja-pull-ubah-push)).
 
 Alamat topik baru: `https://uc-online-learning.github.io/basic-programming/string-dasar/`
@@ -137,7 +137,7 @@ Semua perubahan tercatat di GitHub. Jika ada yang salah, versi sebelumnya bisa d
 | **"Java berhenti merespons"** | Muat ulang halaman. Jika terjadi berulang pada kode yang sama, laporkan ke pengelola beserta kodenya. |
 | **Push** ditolak | Ada perubahan baru dari dosen lain. Jalankan `git pull` dulu, lalu `git push` lagi. |
 | Semua halaman topik tidak bisa dibuka | Kemungkinan file `.nojekyll` terhapus. Kembalikan file kosong bernama `.nojekyll` di folder utama. |
-| Topik baru tidak muncul di beranda | Periksa entri di `content.md` folder utama. Nilai `folder` harus sama persis dengan nama folder. |
+| Topik baru tidak bisa diklik di beranda | Periksa baris `folder:` di blok `:::course` pada `content.md` folder utama. Nilainya harus sama persis dengan nama folder. |
 
 ---
 

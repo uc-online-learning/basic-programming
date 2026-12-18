@@ -222,6 +222,194 @@
     return ul;
   }
 
+
+  /* ------------------------------------------------------------------ */
+  /* Course map (home page) and the course context of topic pages        */
+  /* ------------------------------------------------------------------ */
+
+  const ROOT_URL = new URL("../", ASSET_BASE).href; // site root (the home page folder)
+  const pathKey = (pathname) => "pyplay:" + pathname.replace(/index\.html$/, "");
+  const readJSON = (key, fallback) => {
+    try { return JSON.parse(localStorage.getItem(key) || "null") || fallback; } catch (e) { return fallback; }
+  };
+  const writeJSON = (key, value) => {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage unavailable */ }
+  };
+
+  function parseCourse(inner) {
+    const list = window.jsyaml.load(inner) || [];
+    if (!Array.isArray(list)) throw new Error("isi :::course harus berupa daftar modul.");
+    return list.map((m, i) => ({
+      module: String(m.module || "Modul " + (i + 1)),
+      number: i + 1,
+      tasks: Array.isArray(m.tasks) ? m.tasks.map(String) : m.tasks ? [String(m.tasks)] : [],
+      sessions: (Array.isArray(m.sessions) ? m.sessions : []).map((s) => ({
+        no: s.no,
+        title: String(s.title || ""),
+        live: String(s.mode || "").toLowerCase().startsWith("sinkron") || s.live === true,
+        folder: s.folder ? String(s.folder).replace(/\/?$/, "/") : null,
+        module: String(m.module || ""),
+        moduleNo: i + 1,
+      })),
+    }));
+  }
+
+  // Exercises on a topic page and how many of them this browser has finished.
+  async function topicProgress(folder) {
+    const url = new URL(folder, location.href);
+    try {
+      const text = await (await fetch(new URL("content.md", url), { cache: "no-cache" })).text();
+      const ids = [];
+      let n = 0;
+      text.split("\n").forEach((line) => {
+        const m = line.match(/^:::\s*(exercise|latihan)\b(.*)$/i);
+        if (m) { n++; ids.push(parseAttrs(m[2]).id || "latihan-" + n); }
+      });
+      const saved = readJSON(pathKey(url.pathname), {});
+      return { total: ids.length, done: ids.filter((id) => saved[id] && saved[id].done).length };
+    } catch (e) {
+      return { total: 0, done: 0 };
+    }
+  }
+
+  function buildCourse(inner) {
+    let modules;
+    try {
+      modules = parseCourse(inner.join("\n"));
+    } catch (e) {
+      return authorError("peta materi tidak bisa dibaca (" + escapeHtml(e.reason || e.message) + ").");
+    }
+    const wrap = el("section", { class: "course", "aria-label": "Peta materi" });
+    const last = readJSON("pyplay:last", null);
+    const open = modules.flatMap((m) => m.sessions).filter((s) => s.folder);
+
+    // Where to continue: the topic opened last, or the first open topic.
+    const target = (last && open.find((s) => new URL(s.folder, location.href).pathname === last.path)) || open[0];
+    if (target) {
+      const resume = el("div", { class: "resume" });
+      resume.innerHTML =
+        '<div class="resume-text"><p class="resume-kicker">' + (last && target ? "Terakhir kamu buka" : "Mulai dari sini") + "</p>" +
+        '<p class="resume-title">Sesi ' + escapeHtml(String(target.no)) + ": " + mdInline(target.title) + "</p>" +
+        '<p class="resume-meta" data-progress-for="' + escapeHtml(target.folder) + '"></p></div>' +
+        '<a class="resume-btn" href="' + escapeHtml(target.folder) + '">' + (last ? "Lanjutkan belajar" : "Mulai belajar") + "</a>";
+      wrap.append(resume);
+    }
+
+    modules.forEach((m) => {
+      const mod = el("section", { class: "module" });
+      const head = el("div", { class: "module-head" });
+      head.innerHTML = '<span class="module-no">Modul ' + m.number + "</span>" +
+        '<h2 class="module-name">' + mdInline(m.module) + "</h2>";
+      mod.append(head);
+      const track = el("ol", { class: "track", style: "--n:" + (m.sessions.length + (m.tasks.length ? 1 : 0)) });
+      m.sessions.forEach((s) => {
+        const li = el("li", { class: "stop" + (s.folder ? " is-open" : " is-soon") + (s.live ? " is-live" : "") });
+        const mode = s.live ? '<span class="stop-mode live">Pertemuan live</span>' : '<span class="stop-mode">Mandiri</span>';
+        const body = '<span class="stop-no" aria-hidden="true">' + escapeHtml(String(s.no)) + "</span>" +
+          '<span class="stop-card"><span class="sr-only">Sesi ' + escapeHtml(String(s.no)) + ": </span>" +
+          '<span class="stop-title">' + mdInline(s.title) + "</span>" + mode +
+          (s.folder ? '<span class="stop-progress" data-progress-for="' + escapeHtml(s.folder) + '"></span>' : '<span class="stop-soon">Segera hadir</span>') +
+          "</span>";
+        li.innerHTML = s.folder ? '<a href="' + escapeHtml(s.folder) + '">' + body + "</a>" : '<div>' + body + "</div>";
+        track.append(li);
+      });
+      if (m.tasks.length) {
+        const li = el("li", { class: "stop is-task" });
+        li.innerHTML = '<div><span class="stop-no" aria-hidden="true">✎</span><span class="stop-card"><span class="stop-session">Tugas</span>' +
+          '<span class="stop-title">' + m.tasks.map(escapeHtml).join(", ") + "</span><span class=\"stop-mode\">Dikumpulkan di Moodle</span></span></div>";
+        track.append(li);
+      }
+      mod.append(track);
+      wrap.append(mod);
+    });
+
+    // Fill in progress once the counts are known.
+    const folders = [...new Set(open.map((s) => s.folder))];
+    folders.forEach(async (folder) => {
+      const p = await topicProgress(folder);
+      wrap.querySelectorAll('[data-progress-for="' + folder + '"]').forEach((node) => {
+        if (!p.total) return;
+        const finished = p.done === p.total;
+        node.innerHTML = '<span class="dots" aria-hidden="true">' +
+          Array.from({ length: p.total }, (_, i) => '<i class="' + (i < p.done ? "on" : "") + '"></i>').join("") + "</span>" +
+          (finished ? "Semua latihan selesai" : p.done + " dari " + p.total + " latihan selesai");
+        const stop = node.closest(".stop");
+        if (stop) stop.classList.toggle("is-done", finished);
+      });
+    });
+    return wrap;
+  }
+
+  // Topic pages read the course map on the home page to know their session
+  // number and the previous and next topics.
+  async function courseContext() {
+    try {
+      const text = await (await fetch(new URL("content.md", ROOT_URL), { cache: "no-cache" })).text();
+      const m = text.match(/^:::\s*course[^\n]*\n([\s\S]*?)^:::\s*$/m);
+      if (!m) return null;
+      const sessions = parseCourse(m[1]).flatMap((mod) => mod.sessions);
+      const here = new URL(".", location.href).href;
+      const idx = sessions.findIndex((s) => s.folder && new URL(s.folder, ROOT_URL).href === here);
+      if (idx < 0) return null;
+      const after = sessions.slice(idx + 1);
+      const before = sessions.slice(0, idx).reverse();
+      return {
+        session: sessions[idx],
+        prev: before.find((s) => s.folder) || null,
+        next: after.find((s) => s.folder) || after[0] || null,
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function buildPager(ctx) {
+    const nav = el("nav", { class: "pager", "aria-label": "Topik sebelum dan sesudah" });
+    const card = (s, dir) => {
+      if (!s) return el("span", { class: "pager-gap" });
+      const label = dir === "prev" ? "Sebelumnya" : "Berikutnya";
+      const inner = '<span class="pager-dir">' + label + "</span>" +
+        '<span class="pager-title">Sesi ' + escapeHtml(String(s.no)) + ": " + mdInline(s.title) + "</span>" +
+        (s.folder ? "" : '<span class="pager-soon">Segera hadir</span>');
+      return s.folder
+        ? el("a", { class: "pager-card " + dir, href: new URL(s.folder, ROOT_URL).href }, inner)
+        : el("div", { class: "pager-card " + dir + " is-soon" }, inner);
+    };
+    nav.append(card(ctx.prev, "prev"), card(ctx.next, "next"));
+    return nav;
+  }
+
+  // Learning goals become a checklist the student can tick (remembered).
+  function enhanceGoals(box) {
+    const key = pathKey(location.pathname) + ":goals";
+    const saved = readJSON(key, {});
+    box.querySelectorAll("li").forEach((li, i) => {
+      const id = "goal-" + i;
+      const cb = el("input", { type: "checkbox", id: pathKey(location.pathname) + id, class: "goal-check" });
+      cb.checked = !!saved[id];
+      cb.addEventListener("change", () => { saved[id] = cb.checked; writeJSON(key, saved); });
+      const label = el("label", { for: cb.id });
+      while (li.firstChild) label.append(li.firstChild);
+      li.append(cb, label);
+    });
+    const note = el("p", { class: "goals-note" }, "Centang setiap target saat kamu sudah yakin bisa melakukannya.");
+    box.append(note);
+  }
+
+  // "How to use this page" opens on the first visit only; later it stays folded.
+  function foldHowto(box) {
+    const d = el("details", { class: box.className });
+    const strong = box.querySelector(":scope > strong");
+    const summary = el("summary", {}, strong ? strong.innerHTML : "Cara memakai halaman ini");
+    if (strong) strong.remove();
+    d.append(summary);
+    while (box.firstChild) d.append(box.firstChild);
+    const seen = readJSON("pyplay:howto-seen", false);
+    d.open = !seen;
+    writeJSON("pyplay:howto-seen", true);
+    box.replaceWith(d);
+  }
+
   const BOX_TYPES = ["goals", "tip", "howto", "note"];
 
   /* ------------------------------------------------------------------ */
@@ -268,6 +456,8 @@
           placeholder(() => buildPredict(inner, attrs));
         } else if (type === "topics") {
           placeholder(() => buildTopics(inner));
+        } else if (type === "course") {
+          placeholder(() => buildCourse(inner));
         } else if (type === "progress") {
           placeholder(() => el("div", { class: "practice-progress" }));
         } else {
@@ -334,14 +524,43 @@
     const { meta, body, error } = splitFrontMatter(text);
     const { markdown, builders } = extractBlocks(body);
 
+    const isTopic = !/^:::\s*course\b/m.test(body);
+    const ctx = isTopic ? await courseContext() : null;
+    document.body.classList.add(isTopic ? "page-topic" : "page-home");
+    if (!isTopic) document.body.dataset.toc = "off";
+
     let html = "";
     if (error) html += authorError(error).outerHTML;
-    if (meta.eyebrow) html += '<p class="eyebrow">' + mdInline(meta.eyebrow) + "</p>";
-    if (meta.title) html += "<h1>" + mdInline(meta.title) + "</h1>";
+    html += '<header class="page-head">';
+    if (ctx) {
+      html += '<p class="session-tag"><span class="st-no">Sesi ' + escapeHtml(String(ctx.session.no)) + "</span>" +
+        "Modul " + ctx.session.moduleNo + ": " + mdInline(ctx.session.module) +
+        (ctx.session.live ? '<span class="st-live">Pertemuan live</span>' : "") + "</p>";
+    } else if (meta.eyebrow) {
+      html += '<p class="eyebrow">' + mdInline(meta.eyebrow) + "</p>";
+    }
+    if (meta.title) html += '<h1><span class="hl">' + mdInline(meta.title) + "</span></h1>";
     if (meta.lead) html += '<p class="lead">' + mdInline(meta.lead) + "</p>";
+    html += "</header>";
     html += md(markdown);
+    html += '<div data-pager=""></div>';
     if (meta.footer !== false) html += '<footer class="page-foot">' + mdInline(meta.footer || "Materi belajar mandiri, tidak dinilai.") + "</footer>";
     main.innerHTML = html;
+
+    const pagerSlot = main.querySelector("[data-pager]");
+    if (ctx) pagerSlot.replaceWith(buildPager(ctx));
+    else pagerSlot.remove();
+
+    if (isTopic) {
+      // Slim bar on top: back to the course map, page title, and Java status.
+      const plain = (meta.title ? String(meta.title) : "").replace(/`/g, "");
+      const bar = el("div", { class: "topbar" });
+      bar.innerHTML = '<a class="tb-home" href="' + ROOT_URL + '">Peta materi</a>' +
+        '<span class="tb-title">' + escapeHtml(plain) + "</span>" +
+        '<span class="tb-status" aria-live="polite"></span>';
+      document.body.prepend(bar);
+      writeJSON("pyplay:last", { path: new URL(".", location.href).pathname, title: plain });
+    }
 
     main.querySelectorAll("div[data-mdblock]").forEach((ph) => {
       let node;
@@ -353,6 +572,8 @@
       ph.replaceWith(node);
     });
 
+    main.querySelectorAll(".box.goals").forEach(enhanceGoals);
+    main.querySelectorAll(".box.howto").forEach(foldHowto);
     main.querySelectorAll("table").forEach((t) => t.classList.add("simple"));
     main.querySelectorAll(":scope > pre").forEach((p) => p.classList.add("code"));
 

@@ -36,7 +36,7 @@ basic-programming/
 
 1. **Salin folder `template-topik`**, lalu ganti namanya. Gunakan huruf kecil dan tanda `-`, tanpa spasi, misalnya `string-dasar`. Nama folder menjadi bagian dari alamat halaman, jadi jangan diganti lagi setelah dipasang di Moodle.
 2. **Ubah `content.md`** di folder baru. `index.html` tidak perlu disentuh.
-3. **Tambahkan topik ke beranda.** Buka `content.md` di folder utama dan tambahkan satu entri di daftar `:::topics` (lihat bagian 7).
+3. **Hubungkan topik ke peta materi.** Buka `content.md` di folder utama, cari sesi yang sesuai di blok `:::course`, lalu tambahkan `folder:` (lihat bagian 7).
 4. **Periksa hasilnya** di komputer Anda (lihat bagian 8).
 5. **Unggah ke GitHub** (lihat bagian 9).
 
@@ -248,8 +248,8 @@ Setiap uji diawali tanda `-` dan berisi `input` dan `output`:
 
 | Jenis | Tampilan |
 |---|---|
-| `:::goals` | Tujuan belajar (garis biru di kiri) |
-| `:::howto` | Cara memakai halaman (latar biru muda) |
+| `:::goals` | Target belajar. Setiap butir tampil dengan kotak centang yang bisa dicentang mahasiswa. |
+| `:::howto` | Cara memakai halaman (latar biru muda). Terbuka saat kunjungan pertama, lalu terlipat. |
 | `:::tip` | Tips atau catatan penting (latar kuning) |
 | `:::note` | Kotak biasa |
 
@@ -257,7 +257,7 @@ Kotak bisa diberi judul: `:::goals title="Setelah mempelajari halaman ini, kamu 
 
 ### 5.6 Bilah progres latihan
 
-Bilah "Latihan selesai x / y" muncul otomatis di atas latihan pertama jika ada dua latihan atau lebih. Untuk memindahkannya ke tempat lain, tulis di posisi yang diinginkan:
+Bilah "x dari y latihan selesai" muncul otomatis di atas latihan pertama jika ada dua latihan atau lebih. Untuk memindahkannya ke tempat lain, tulis di posisi yang diinginkan:
 
 ```
 :::progress
@@ -297,28 +297,33 @@ Jika ada kesalahan format, halaman menampilkan kotak merah **"Kesalahan format m
 
 ---
 
-## 7. Menambahkan topik ke beranda
+## 7. Peta materi di beranda
 
-Buka `content.md` di folder utama. Daftar topik ditulis di dalam blok `:::topics`:
+Beranda menampilkan peta 16 sesi, dikelompokkan per modul. Isinya ditulis di `content.md` di folder utama, di dalam blok `:::course`:
 
 ```yaml
-:::topics
-- folder: percabangan-if
-  title: Percabangan dengan if
-  desc: operator perbandingan, if/elif/else, and/or/not, soal cerita
-- folder: perulangan-for
-  title: Perulangan dengan for
-  desc: range(), akumulator, for + if, soal cerita
-- folder: string-dasar
-  title: Dasar-dasar String
-  desc: indeks, slicing, metode string
-- title: Topik berikutnya
+:::course
+- module: Dasar Java
+  tasks: AFL2
+  sessions:
+    - no: 4
+      title: Program Java pertama, variabel, dan tipe data
+      mode: sinkron
+    - no: 6
+      title: Percabangan dengan if
+      folder: percabangan-if
 :::
 ```
 
-- `folder` harus sama persis dengan nama folder topik.
-- Entri tanpa `folder` ditampilkan sebagai "Segera" (belum bisa diklik).
-- Urutan di daftar ini adalah urutan yang dilihat mahasiswa.
+- `module`: nama modul. Modul diberi nomor otomatis sesuai urutan.
+- `tasks`: tugas di akhir modul (boleh lebih dari satu: `[Proposal ALP, AFL3]`). Boleh dikosongkan.
+- `no` dan `title`: nomor dan judul sesi.
+- `mode: sinkron` menandai sesi sebagai **Pertemuan live**. Tanpa `mode`, sesi ditandai **Mandiri**.
+- `folder`: nama folder halaman topik. Sesi tanpa `folder` tampil sebagai "Segera hadir" dan belum bisa diklik.
+
+Peta ini juga dipakai halaman topik: nomor sesi dan nama modul di atas judul, serta tombol **Sebelumnya** dan **Berikutnya** di bagian bawah, diambil dari sini. Jadi cukup ubah satu tempat ini.
+
+Daftar sederhana `:::topics` yang lama masih bisa dipakai, tetapi tidak menampilkan peta, nomor sesi, atau tombol sebelumnya dan berikutnya.
 
 ---
 

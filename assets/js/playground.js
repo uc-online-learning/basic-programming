@@ -15,7 +15,7 @@
   const ASSET_BASE = new URL(".", SCRIPT_URL).href;
   const PYODIDE_BASE = window.PYODIDE_BASE || "https://cdn.jsdelivr.net/npm/pyodide@314.0.8/";
   const TIMEOUT_MS = window.PY_TIMEOUT_MS || 5000;
-  const STORAGE_KEY = "pyplay:" + location.pathname;
+  const STORAGE_KEY = "pyplay:" + location.pathname.replace(/index\.html$/, "");
 
   /* ------------------------------------------------------------------ */
   /* Small helpers                                                       */
@@ -130,7 +130,7 @@
   const statusPill = el("div", { class: "py-status loading", role: "status", text: "Memuat…" });
 
   function setStatus(kind, text) {
-    statusPill.className = "py-status " + kind;
+    statusPill.className = "py-status " + kind + (statusPill.parentNode && statusPill.parentNode.classList.contains("tb-status") ? " in-bar" : "");
     statusPill.textContent = text;
   }
 
@@ -524,7 +524,7 @@
   function header(title, kind, actions) {
     return el("div", { class: "pg-head" }, [
       el("span", { class: "pg-kind k-" + kind, text: kind === "pg" ? "Coba" : kind === "predict" ? "Tebak" : "Latihan" }),
-      el("span", { class: "pg-title", text: title || "" }),
+      el("span", { class: "pg-title" }, [el("span", { class: "pg-title-text", text: title || "" })]),
       el("span", { class: "pg-actions" }, actions),
     ]);
   }
@@ -540,6 +540,47 @@
   /* ------------------------------------------------------------------ */
   /* <div class="py-playground">                                         */
   /* ------------------------------------------------------------------ */
+
+  // Expected and actual output side by side; lines that differ are marked,
+  // and the first differing character is highlighted.
+  function diffView(input, expected, actual, labels) {
+    const names = labels || ["Seharusnya", "Output programmu"];
+    const exp = normalizeOutput(expected) === "" ? [] : normalizeOutput(expected).split("\n");
+    const act = normalizeOutput(actual) === "" ? [] : normalizeOutput(actual).split("\n");
+    const rows = Math.max(exp.length, act.length);
+    const col = (lines, other, label, cls) => {
+      const pre = el("pre", { class: "diff-pre " + cls });
+      if (!lines.length) pre.append(el("span", { class: "diff-empty", text: "(tidak ada output sama sekali)" }));
+      for (let i = 0; i < rows && lines.length; i++) {
+        const line = lines[i];
+        const differs = line !== other[i];
+        const row = el("span", { class: "diff-line" + (differs ? " differs" : "") });
+        if (line === undefined) {
+          row.classList.add("missing");
+          row.textContent = "(tidak ada baris ini)";
+        } else if (differs && other[i] !== undefined) {
+          let c = 0;
+          while (c < line.length && line[c] === other[i][c]) c++;
+          row.append(document.createTextNode(line.slice(0, c)));
+          row.append(el("mark", { text: line.slice(c) || " " }));
+        } else {
+          row.textContent = line || " ";
+        }
+        pre.append(row);
+      }
+      return el("div", { class: "diff-col" }, [el("div", { class: "pg-label", text: label }), pre]);
+    };
+    const box = el("div", { class: "diff" });
+    if (input !== null) box.append(el("div", { class: "diff-input" }, [
+      el("span", { class: "pg-label", text: "Input" }),
+      el("code", { text: input ? input.replace(/\n/g, " ⏎ ") : "(tanpa input)" }),
+    ]));
+    box.append(el("div", { class: "diff-cols" }, [
+      col(exp, act, names[0], "expected"),
+      col(act, exp, names[1], "actual"),
+    ]));
+    return box;
+  }
 
   function setupPlayground(root) {
     const original = takeCode(root);
@@ -587,6 +628,7 @@
 
     const guess = el("textarea", { class: "pg-guess", rows: "3", spellcheck: "false", placeholder: "Tulis tebakan output di sini, persis seperti yang akan dicetak…" });
     const verdict = el("div", { class: "pg-verdict", hidden: true });
+    let compare = null;
     const out = makeOutput();
     const runBtn = button("▶ Jalankan & cek tebakan", "primary", () => run());
 
@@ -609,7 +651,10 @@
       const ok = normalizeOutput(guess.value) === normalizeOutput(result.stdout);
       verdict.hidden = false;
       verdict.className = "pg-verdict " + (ok ? "ok" : "no");
-      verdict.textContent = ok ? "Tebakanmu tepat!" : "Belum tepat. Bandingkan tebakanmu dengan output di bawah, lalu cari di baris mana pemahamanmu berbeda.";
+      verdict.textContent = ok ? "Tebakanmu tepat!" : "Belum tepat. Bagian yang berbeda ditandai di bawah. Cari baris kode yang membuat hasilnya berbeda dari dugaanmu.";
+      if (compare) compare.remove();
+      compare = ok || result.error ? null : diffView(null, result.stdout || "", guess.value, ["Output sebenarnya", "Tebakanmu"]);
+      if (compare) verdict.after(compare);
       if (explain) explain.hidden = false;
       runBtn.disabled = false;
     }
@@ -633,10 +678,11 @@
   const progressBar = { node: null };
 
   function updateProgress() {
-    if (!progressBar.node) return;
     const done = exercises.filter((e) => e.done).length;
-    progressBar.node.querySelector(".pp-count").textContent = done + " / " + exercises.length;
-    progressBar.node.querySelector(".pp-fill").style.width = exercises.length ? (100 * done) / exercises.length + "%" : "0";
+    document.querySelectorAll(".toc-progress").forEach((n) => { n.textContent = done + " dari " + exercises.length + " latihan selesai"; });
+    if (!progressBar.node) return;
+    progressBar.node.querySelector(".pp-count").textContent = done + " dari " + exercises.length + " latihan selesai";
+    progressBar.node.querySelector(".pp-dots").innerHTML = exercises.map((e) => '<i class="' + (e.done ? "on" : "") + '"></i>').join("");
   }
 
   function usesInput(code) {
@@ -668,6 +714,22 @@
 
     const extras = Array.from(root.querySelectorAll(":scope > details"));
     extras.forEach((d) => d.remove());
+    // Hints open one at a time; the answer appears after the first check.
+    let attempts = 0;
+    const hintList = extras.filter((d) => !/jawaban/i.test(d.querySelector("summary").textContent));
+    const solution = extras.find((d) => /jawaban/i.test(d.querySelector("summary").textContent));
+    hintList.forEach((d, i) => {
+      d.classList.add("hint");
+      if (i > 0) d.hidden = true;
+      d.addEventListener("toggle", () => { if (d.open && hintList[i + 1]) hintList[i + 1].hidden = false; });
+    });
+    if (solution) solution.classList.add("solution");
+    const solutionNote = el("p", { class: "solution-note", text: "Kunci jawaban muncul setelah kamu menekan Cek Jawaban sekali." });
+    function revealSolution() {
+      if (!solution) return;
+      solution.hidden = false;
+      solutionNote.hidden = true;
+    }
     const rest = Array.from(root.childNodes);
     root.textContent = "";
     root.classList.add("pg", "exercise");
@@ -719,15 +781,13 @@
         const pass = !r.error && normalizeOutput(r.stdout) === normalizeOutput(t.output);
         if (!pass) allPass = false;
         const row = el("div", { class: "res " + (pass ? "pass" : "fail") }, [
-          el("strong", { text: (pass ? "✓ " : "✗ ") + "Uji " + (i + 1) + (t.label ? " — " + t.label : "") }),
+          el("strong", { class: "res-name" }, [
+            el("span", { class: "res-icon", "aria-hidden": "true", text: pass ? "✓" : "✗" }),
+            document.createTextNode("Uji " + (i + 1) + (t.label ? ": " + t.label : "") + (pass ? "" : " belum lolos")),
+          ]),
         ]);
         if (!pass && !t.hidden) {
-          const grid = el("div", { class: "res-grid" }, [
-            el("div", {}, [el("div", { class: "pg-label", text: "Input" }), el("pre", { text: t.input || "(tanpa input)" })]),
-            el("div", {}, [el("div", { class: "pg-label", text: "Output yang diharapkan" }), el("pre", { text: normalizeOutput(t.output) })]),
-            el("div", {}, [el("div", { class: "pg-label", text: "Output programmu" }), el("pre", { text: normalizeOutput(r.stdout) || "(kosong)" })]),
-          ]);
-          row.append(grid);
+          row.append(diffView(t.input || "", t.output, r.stdout || ""));
           if (r.stderr) row.append(el("pre", { class: "err-block", text: r.stderr.trim() }));
           const h = hintFor(r.error, code);
           if (h) row.append(el("div", { class: "pg-hint", text: "Petunjuk: " + h }));
@@ -745,14 +805,23 @@
         }
       }
 
+      const passed = results.querySelectorAll(".res.pass").length;
       const summary = el("div", { class: "res-summary " + (allPass ? "pass" : "fail") }, [
-        document.createTextNode(allPass ? "Semua uji lolos. Kerja bagus!" : "Belum semua uji lolos. Perbaiki programmu, lalu cek lagi."),
+        document.createTextNode(allPass ? "Semua uji lolos. Kerja bagus!" :
+          passed + " dari " + tests.length + " uji lolos. Lihat bagian yang ditandai, perbaiki programmu, lalu cek lagi."),
       ]);
       results.prepend(summary);
+      attempts++;
+      revealSolution();
 
       if (allPass) {
+        const firstTime = !state.done;
         state.done = true;
         root.classList.add("is-done");
+        if (firstTime) {
+          root.classList.add("just-done");
+          setTimeout(() => root.classList.remove("just-done"), 1600);
+        }
         document.dispatchEvent(new CustomEvent("pyplay:progress"));
         badge.hidden = false;
         const p = loadProgress();
@@ -766,15 +835,20 @@
 
     const saved = progress[key] && progress[key].code;
     root.append(header(root.dataset.title, "ex", [
-      badge,
       button("↺ Reset", "", () => { editor.setValue(starter); stdin.update(starter); }, "Kembalikan kode awal"),
       runBtn,
       checkBtn,
     ]));
+    root.querySelector(".pg-title").append(badge);
     rest.forEach((n) => root.append(n));
     editor = makeEditor(root, saved || starter, { onRun: runOnce, onChange: (c) => stdin.update(c) });
     root.append(stdin.box, out.panel, results);
     extras.forEach((d) => root.append(d));
+    if (solution) {
+      solution.before(solutionNote);
+      if (state.done) revealSolution();
+      else solution.hidden = true;
+    }
     stdin.update(saved || starter);
   }
 
@@ -823,6 +897,7 @@
     const nav = el("nav", { class: "toc", id: "toc", "aria-label": "Daftar isi" }, [
       el("div", { class: "toc-top" }, [el("div", { class: "toc-label", text: "Daftar isi" }), hideBtn]),
       el("a", { class: "toc-title", href: "#", text: h1 ? h1.textContent.trim() : document.title }),
+      exercises.length ? el("p", { class: "toc-progress" }) : null,
       list,
     ]);
     const toggle = el("button", { type: "button", class: "toc-toggle", "aria-controls": "toc", "aria-expanded": "false" }, [
@@ -851,7 +926,12 @@
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
 
     document.body.classList.add("has-toc");
-    document.body.append(nav, backdrop, toggle);
+    const bar = document.querySelector(".topbar");
+    document.body.append(nav, backdrop);
+    if (bar) {
+      toggle.classList.add("in-bar");
+      bar.prepend(toggle);
+    } else document.body.append(toggle);
 
     // Highlight the section being read.
     let ticking = false;
@@ -886,16 +966,22 @@
     booted = true;
 
     const hasBlocks = document.querySelector(".py-playground, .py-predict, .py-exercise");
+    const slot = document.querySelector(".tb-status");
     if (hasBlocks) {
       statusPill.textContent = "Memuat " + langLabel() + "…";
-      document.body.append(statusPill);
+      if (slot) {
+        statusPill.classList.add("in-bar");
+        slot.append(statusPill);
+      } else document.body.append(statusPill);
     }
 
     // When the page is shown inside Moodle (iframe), offer a full-screen link.
     if (window.self !== window.top) {
       document.body.classList.add("in-frame");
-      const link = el("a", { class: "open-full", href: location.href, target: "_blank", rel: "noopener", text: "Buka di tab baru ↗" });
-      document.body.append(link);
+      const link = el("a", { class: "open-full", href: location.href, target: "_blank", rel: "noopener", text: "Buka di tab baru" });
+      const bar = document.querySelector(".topbar");
+      if (bar) bar.append(link);
+      else document.body.append(link);
     }
 
     document.querySelectorAll(".py-playground").forEach(setupPlayground);
@@ -905,11 +991,12 @@
     progressBar.node = document.querySelector(".practice-progress");
     if (progressBar.node) {
       progressBar.node.innerHTML =
-        '<span>Latihan selesai</span><span class="pp-track"><span class="pp-fill"></span></span><span class="pp-count"></span>';
+        '<span class="pp-dots" aria-hidden="true"></span><span class="pp-count"></span>';
       updateProgress();
     }
 
     buildToc();
+    updateProgress();
     if (hasBlocks) getRunner(); // start loading Python right away
   }
 
